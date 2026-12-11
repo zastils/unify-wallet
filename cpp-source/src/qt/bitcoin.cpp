@@ -115,8 +115,20 @@ static void handleRunawayException(std::exception *e)
     exit(1);
 }
 
+#ifdef WIN32
+// The host (Linux) rcc used for cross-compiling generates a reference to
+// qResourceFeatureZstd(), which the official Windows Qt6 builds do not
+// export (zstd feature disabled). Our resources are uncompressed, so
+// reporting "not supported" is correct.
+bool qResourceFeatureZstd() { return false; }
+#endif
+
 #ifndef BITCOIN_QT_TEST
+#if defined(WIN32) && defined(QT_NEEDS_QMAIN)
+int qMain(int argc, char *argv[])
+#else
 int main(int argc, char *argv[])
+#endif
 {
     // Command-line options take precedence:
     ParseParameters(argc, argv);
@@ -313,7 +325,7 @@ QProgressBar::chunk { background-color: #2ca0f7; border-radius: 6px; }
     }
 #endif
 
-    SplashScreen splash(QPixmap(), 0);
+    SplashScreen splash(QPixmap(), Qt::WindowFlags(0));
     if (GetBoolArg("-splash", true) && !GetBoolArg("-min"))
     {
         splash.show();

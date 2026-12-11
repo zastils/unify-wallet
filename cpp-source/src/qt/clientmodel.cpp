@@ -3,6 +3,8 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #include "clientmodel.h"
+#include <boost/bind.hpp>
+using namespace boost::placeholders;
 
 #include "guiconstants.h"
 #include "optionsmodel.h"
@@ -57,11 +59,11 @@ int ClientModel::getNumBlocksAtStartup()
 QDateTime ClientModel::getLastBlockDate() const
 {
     if (pindexBest)
-        return QDateTime::fromTime_t(pindexBest->GetBlockTime());
+        return QDateTime::fromSecsSinceEpoch(pindexBest->GetBlockTime());
     else if(!isTestNet())
-        return QDateTime::fromTime_t(1497449710); // Genesis block's time
+        return QDateTime::fromSecsSinceEpoch(1497449710); // Genesis block's time
     else
-        return QDateTime::fromTime_t(1497449710); // Genesis block's time (testnet)
+        return QDateTime::fromSecsSinceEpoch(1497449710); // Genesis block's time (testnet)
 }
 
 double ClientModel::getVerificationProgress() const
@@ -171,7 +173,7 @@ QString ClientModel::clientName() const
 
 QString ClientModel::formatClientStartupTime() const
 {
-    return QDateTime::fromTime_t(nClientStartupTime).toString();
+    return QDateTime::fromSecsSinceEpoch(nClientStartupTime).toString();
 }
 
 // Handlers for core signals

@@ -47,8 +47,12 @@
 #include <QMimeData>
 #include <QStyle>
 #include <QSettings>
+#if QT_VERSION < 0x060000
 #include <QDesktopWidget>
+#endif
+#include <QScreen>
 #include <QListWidget>
+#include <QActionGroup>
 
 #include <iostream>
 
@@ -473,7 +477,11 @@ void BitcoinGUI::restoreWindowGeometry()
     QSize size = settings.value("nWindowSize", QSize(850, 550)).toSize();
     if (!pos.x() && !pos.y())
     {
+        #if QT_VERSION < 0x060000
         QRect screen = QApplication::desktop()->screenGeometry();
+#else
+        QRect screen = QApplication::primaryScreen()->geometry();
+#endif
         pos.setX((screen.width()-size.width())/2);
         pos.setY((screen.height()-size.height())/2);
     }

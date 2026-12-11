@@ -39,6 +39,7 @@ namespace boost {
 #include <boost/thread.hpp>
 #include <openssl/crypto.h>
 #include <openssl/rand.h>
+#include <openssl/provider.h>
 #include <stdarg.h>
 
 #ifdef WIN32
@@ -111,9 +112,38 @@ public:
             ppmutexOpenSSL[i] = new CCriticalSection();
         CRYPTO_set_locking_callback(locking_callback);
 
+#if OPENSSL_VERSION_NUMBER >= 0x30000000L
+        // OpenSSL 3: algorithms live in provider modules. The default
+        // provider is auto-loaded, but RIPEMD160 (used by Hash160) is in
+        // the legacy provider, so load both explicitly. On Windows the
+        // modules ship next to the executable (ossl-modules/), so point
+        // OpenSSL at that directory first (the build-time modules dir
+        // does not exist on user machines).
 #ifdef WIN32
+        if (getenv("OPENSSL_MODULES") == NULL)
+        {
+            char szExePath[MAX_PATH];
+            if (GetModuleFileNameA(NULL, szExePath, sizeof(szExePath)))
+            {
+                char* pszSlash = strrchr(szExePath, '\\');
+                if (pszSlash)
+                {
+                    *pszSlash = '\0';
+                    std::string strModules = std::string(szExePath) + "\\ossl-modules";
+                    SetEnvironmentVariableA("OPENSSL_MODULES", strModules.c_str());
+                }
+            }
+        }
+#endif
+        OSSL_PROVIDER_load(NULL, "default");
+        OSSL_PROVIDER_load(NULL, "legacy");
+#endif
+
+#ifdef WIN32
+#if OPENSSL_VERSION_NUMBER < 0x30000000L
         // Seed random number generator with screen scrape and other hardware sources
         RAND_screen();
+#endif
 #endif
 
         // Seed random number generator with performance counter
@@ -1094,7 +1124,7 @@ const boost::filesystem::path &GetDataDir(bool fNetSpecific)
 boost::filesystem::path GetConfigFile()
 {
     boost::filesystem::path pathConfigFile(GetArg("-conf", "unify.conf"));
-    if (!pathConfigFile.is_complete()) pathConfigFile = GetDataDir(false) / pathConfigFile;
+    if (!pathConfigFile.is_absolute()) pathConfigFile = GetDataDir(false) / pathConfigFile;
     return pathConfigFile;
 }
 
@@ -1128,7 +1158,7 @@ void ReadConfigFile(map<string, string>& mapSettingsRet,
 boost::filesystem::path GetPidFile()
 {
     boost::filesystem::path pathPidFile(GetArg("-pid", "unifyd.pid"));
-    if (!pathPidFile.is_complete()) pathPidFile = GetDataDir() / pathPidFile;
+    if (!pathPidFile.is_absolute()) pathPidFile = GetDataDir() / pathPidFile;
     return pathPidFile;
 }
 

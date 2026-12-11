@@ -23,3 +23,9 @@ cpp-source/build/
 cpp-source/modern-build*.log
 *.o
 rust-testing/target/
+
+# Windows build artifacts
+cpp-source/build-win/
+cpp-source/packaging-win/bundle/
+cpp-source/packaging-win/*.exe
+cpp-source/src/leveldb/*.a
