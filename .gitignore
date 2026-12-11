@@ -1,0 +1,25 @@
+# Binaries are distributed as GitHub Release assets, not committed.
+output/
+AppDir/
+*.AppImage
+
+# Wallet data — never commit keys or chainstate
+data/
+data-daemon/
+data-recovered/
+recovery-backup/
+wallet.dat
+*.dat
+debug.log
+db.log
+.lock
+
+# Real config (use config/unify.conf.example as the template)
+unify.conf
+
+# Build artifacts
+cpp-source/build-qt/
+cpp-source/build/
+cpp-source/modern-build*.log
+*.o
+rust-testing/target/

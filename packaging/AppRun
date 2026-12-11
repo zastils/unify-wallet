@@ -1,0 +1,6 @@
+#!/bin/sh
+HERE="$(dirname "$(readlink -f "$0")")"
+export LD_LIBRARY_PATH="$HERE/usr/lib:$HERE/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
+export QT_PLUGIN_PATH="$HERE/usr/lib/qt4/plugins"
+export QT_X11_NO_MITSHM="${QT_X11_NO_MITSHM:-1}"
+exec "$HERE/usr/bin/unify-qt" "$@"

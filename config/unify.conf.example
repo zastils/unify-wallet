@@ -1,0 +1,6 @@
+# Copy to <datadir>/unify.conf and set your own strong rpcpassword.
+rpcuser=unifyrpc
+rpcpassword=CHANGE_ME_RANDOM_PASSWORD
+rpcallowip=127.0.0.1
+server=1
+listen=0

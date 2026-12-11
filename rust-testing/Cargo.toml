@@ -1,0 +1,27 @@
+[package]
+name = "unify-rust-testing"
+version = "0.1.0"
+edition = "2021"
+description = "Separate testing port scaffold for original Unify; not consensus-compatible"
+license = "MIT"
+
+[dependencies]
+sha1 = "0.10"
+sha2 = "0.10"
+num-bigint = "0.4"
+num-traits = "0.2"
+scrypt = "0.11"
+ripemd = "0.1"
+rusqlite = { version = "0.32", features = ["bundled"] }
+secp256k1 = { version = "0.29", features = ["recovery"] }
+aes = "0.8"
+cbc = "0.1"
+eframe = "0.29"
+egui = "0.29"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+
+[dev-dependencies]
+serde_json = "1"
+
+[profile.test]
+debug = true

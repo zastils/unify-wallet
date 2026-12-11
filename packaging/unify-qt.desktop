@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Unify Wallet
+GenericName=Unify Wallet
+Comment=Unify cryptocurrency wallet (modern themed build)
+Exec=unify-qt %u
+Icon=unify
+Terminal=false
+Categories=Finance;Office;
