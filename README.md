@@ -17,7 +17,7 @@ runs on a modern distro with no container and no legacy libraries to install.
 ## Download & run (Linux AppImage)
 
 1. Download **`UnifyQtWallet-x86_64.AppImage`** from the
-   [latest release](https://github.com/zastils/unify-wallet/releases/latest)
+   [v1.3.0.5-modern release](https://github.com/zastils/unify-wallet/releases/tag/v1.3.0.5-modern)
    (16 MB — the Qt wallet with Qt4/Boost/Berkeley DB/OpenSSL 1.0 libraries
    bundled inside; the host glibc is used, as with any AppImage).
 2. Make it executable and run it:
