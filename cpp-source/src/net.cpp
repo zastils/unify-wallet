@@ -1201,6 +1201,7 @@ void MapPort(bool)
 // The first name is used as information source for addrman.
 // The second name should resolve to a list of seed addresses.
 static const char *strMainNetDNSSeed[][2] = {
+    {"62.83.182.165", "62.83.182.165"},   // live relay (Netcup Nuremberg, Dec 2026)
     {"95.85.59.180", "95.85.59.180"},
     {"145.239.89.215", "145.239.89.215"},
     {"158.69.212.99", "158.69.212.99"},

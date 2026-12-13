@@ -56,6 +56,40 @@ runs on a modern distro with no container and no legacy libraries to install.
 
 ![AppImage running natively on the host](screenshots/appimage-screenshot.png)
 
+## Network bootstrap
+
+The Unify P2P network has been offline since 2021: every seed in the original
+source is dead. This build adds a live bootstrap peer at the top of
+`strMainNetDNSSeed` (`cpp-source/src/net.cpp`):
+
+```c
+{"62.83.182.165", "62.83.182.165"},   // live relay (Netcup Nuremberg, Dec 2026)
+```
+
+Seed entries may be raw IPs, and the seed port is always the default `18649`,
+so the wallet dials `62.83.182.165:18649` on startup. The relay forwards that
+port over WireGuard to a wallet behind CGNAT, so the actual peer is a home
+machine, not the VPS.
+
+**Older wallet builds** (or a running instance) can join with:
+
+```bash
+./UnifyQtWallet-x86_64.AppImage -addnode=62.83.182.165
+```
+
+or in `unify.conf`:
+
+```ini
+addnode=62.83.182.165
+```
+
+If you run a **public** node behind a relay, also set `externalip=<public ip>`
+in `unify.conf` so peers are told the address they can actually reach, and set
+`bantime=0` when several peers share one source address after NAT.
+
+Verified end to end: a fresh datadir synced through `62.83.182.165:18649` to
+height 15000, and the relay answers from CA, DE, PT, RU, TR and US.
+
 ## Windows
 
 Download **`UnifyWallet-Setup-Windows-x86_64.exe`** (NSIS installer, 30 MB)

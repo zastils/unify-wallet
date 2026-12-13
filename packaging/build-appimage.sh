@@ -23,7 +23,7 @@ cp output/unify-qt-modern AppDir/usr/bin/unify-qt
 chmod +x AppDir/usr/bin/unify-qt
 ldd AppDir/usr/bin/unify-qt | awk "/=> \//{print \$3}" | while read lib; do
   case "$lib" in
-    */libpthread*|*/libdl*|*/librt*|*/libm-*|*/libc-*|*/ld-linux*) ;;
+    */libpthread*|*/libdl*|*/librt*|*/libm-*|*/libm.so*|*/libmvec*|*/libc-*|*/libc.so*|*/ld-linux*) ;;
     *) cp -L "$lib" AppDir/usr/lib/ ;;
   esac
 done
