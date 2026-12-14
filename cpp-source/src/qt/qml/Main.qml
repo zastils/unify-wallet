@@ -12,6 +12,17 @@ ApplicationWindow {
     title: "Unify Wallet"
     color: "#0f141a"
 
+    palette.window: "#0f141a"
+    palette.windowText: "#e8eef6"
+    palette.base: "#111821"
+    palette.alternateBase: "#1d2632"
+    palette.text: "#e8eef6"
+    palette.button: "#1b2430"
+    palette.buttonText: "#e8eef6"
+    palette.highlight: "#4ea1ff"
+    palette.highlightedText: "#08111b"
+    palette.placeholderText: "#7f8da0"
+
     property int currentPage: 0
     property color bg: "#0f141a"
     property color panel: "#171d26"
@@ -54,11 +65,12 @@ ApplicationWindow {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 12
-                    Rectangle {
-                        width: 42; height: 42; radius: 12
-                        color: "#1b2a3b"
-                        border.color: "#2f4d6f"
-                        Text { anchors.centerIn: parent; text: "U"; color: accent; font.pixelSize: 22; font.bold: true }
+                    Image {
+                        source: "unify.png"
+                        width: 42; height: 42
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                        mipmap: true
                     }
                     Column {
                         Layout.fillWidth: true
@@ -91,6 +103,8 @@ ApplicationWindow {
                             color: currentPage === modelData.idx ? text : muted
                             font.pixelSize: 14
                             font.weight: currentPage === modelData.idx ? Font.DemiBold : Font.Normal
+                            elide: Text.ElideRight
+                            width: parent.width - 28
                         }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: currentPage = modelData.idx }
                     }
@@ -187,13 +201,25 @@ ApplicationWindow {
                                 color: panel
                                 border.color: line
                                 Column {
-                                    anchors.left: parent.left; anchors.leftMargin: 22
+                                    anchors.left: parent.left; anchors.leftMargin: 20
+                                    anchors.right: parent.right; anchors.rightMargin: 20
                                     anchors.verticalCenter: parent.verticalCenter
                                     spacing: 10
                                     Text { text: modelData.name; color: muted; font.pixelSize: 13 }
-                                    Row { spacing: 8
-                                        Text { text: modelData.value; color: modelData.color; font.pixelSize: 34; font.bold: true }
-                                        Text { text: modelData.unit; color: muted; font.pixelSize: 14; anchors.baseline: parent.children[0].baseline }
+                                    RowLayout {
+                                        width: parent.width
+                                        spacing: 8
+                                        Text {
+                                            text: modelData.value
+                                            color: modelData.color
+                                            font.pixelSize: 30
+                                            font.bold: true
+                                            fontSizeMode: Text.Fit
+                                            minimumPixelSize: 18
+                                            Layout.fillWidth: true
+                                            elide: Text.ElideRight
+                                        }
+                                        Text { text: modelData.unit; color: muted; font.pixelSize: 13; Layout.alignment: Qt.AlignBottom }
                                     }
                                 }
                             }
@@ -264,6 +290,7 @@ ApplicationWindow {
                                 id: sendAddress
                                 Layout.fillWidth: true
                                 placeholderText: "U... address"
+                                placeholderTextColor: "#6f7f92"
                                 color: text
                                 background: Rectangle { radius: 8; color: "#111821"; border.color: sendAddress.activeFocus ? accent : line }
                                 padding: 10
@@ -275,6 +302,7 @@ ApplicationWindow {
                                 id: sendLabel
                                 Layout.fillWidth: true
                                 placeholderText: "Optional label"
+                                placeholderTextColor: "#6f7f92"
                                 color: text
                                 background: Rectangle { radius: 8; color: "#111821"; border.color: sendLabel.activeFocus ? accent : line }
                                 padding: 10
@@ -286,6 +314,7 @@ ApplicationWindow {
                                 id: sendAmount
                                 Layout.preferredWidth: 260
                                 placeholderText: "0.00"
+                                placeholderTextColor: "#6f7f92"
                                 color: text
                                 background: Rectangle { radius: 8; color: "#111821"; border.color: sendAmount.activeFocus ? accent : line }
                                 padding: 10
@@ -338,7 +367,7 @@ ApplicationWindow {
                                 anchors.fill: parent; anchors.margins: 14; spacing: 12
                                 Column { Layout.fillWidth: true; spacing: 4
                                     Text { text: "Current receive address"; color: muted; font.pixelSize: 11 }
-                                    Text { text: wallet.receiveAddress || "No address yet — generate one"; color: text; font.pixelSize: 15; font.family: "monospace"; elide: Text.ElideMiddle; Layout.fillWidth: true }
+                                    Text { text: wallet.receiveAddress || "No address yet — generate one"; color: text; font.pixelSize: 14; font.family: "monospace"; elide: Text.ElideMiddle; wrapMode: Text.NoWrap; Layout.fillWidth: true }
                                 }
                                 Button {
                                     text: "Copy"
@@ -448,6 +477,7 @@ ApplicationWindow {
                                 id: passField
                                 Layout.preferredWidth: 320
                                 placeholderText: "Passphrase"
+                                placeholderTextColor: "#6f7f92"
                                 echoMode: TextInput.Password
                                 color: text
                                 background: Rectangle { radius: 8; color: "#111821"; border.color: passField.activeFocus ? accent : line }
