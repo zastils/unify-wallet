@@ -428,11 +428,16 @@ ApplicationWindow {
                         Rectangle { Layout.fillWidth: true; height: 1; color: line }
                         GridLayout {
                             columns: 2; columnSpacing: 24; rowSpacing: 12
-                            Text { text: "Connections"; color: muted; font.pixelSize: 14 } ; Text { text: String(client.connections || 0); color: text; font.pixelSize: 14; font.bold: true }
-                            Text { text: "Blocks"; color: muted; font.pixelSize: 14 } ; Text { text: String(client.blocks || 0); color: text; font.pixelSize: 14; font.bold: true }
-                            Text { text: "Version"; color: muted; font.pixelSize: 14 } ; Text { text: client.version || ""; color: text; font.pixelSize: 14; font.bold: true }
-                            Text { text: "Staking"; color: muted; font.pixelSize: 14 } ; Text { text: wallet.staking ? "Active" : (wallet.locked ? "Locked" : "Inactive"); color: wallet.staking ? good : warn; font.pixelSize: 14; font.bold: true }
-                            Text { text: "Balance"; color: muted; font.pixelSize: 14 } ; Text { text: fmt2(wallet.balance) + " UNIFY"; color: text; font.pixelSize: 14; font.bold: true }
+                            Text { text: "Connections"; color: muted; font.pixelSize: 14 }
+                            Text { text: String(client.connections || 0); color: text; font.pixelSize: 14; font.bold: true }
+                            Text { text: "Blocks"; color: muted; font.pixelSize: 14 }
+                            Text { text: String(client.blocks || 0); color: text; font.pixelSize: 14; font.bold: true }
+                            Text { text: "Version"; color: muted; font.pixelSize: 14 }
+                            Text { text: client.version || ""; color: text; font.pixelSize: 14; font.bold: true }
+                            Text { text: "Staking"; color: muted; font.pixelSize: 14 }
+                            Text { text: wallet.staking ? "Active" : (wallet.locked ? "Locked" : "Inactive"); color: wallet.staking ? good : warn; font.pixelSize: 14; font.bold: true }
+                            Text { text: "Balance"; color: muted; font.pixelSize: 14 }
+                            Text { text: fmt2(wallet.balance) + " UNIFY"; color: text; font.pixelSize: 14; font.bold: true }
                         }
 
                         Rectangle { Layout.fillWidth: true; height: 1; color: line }
