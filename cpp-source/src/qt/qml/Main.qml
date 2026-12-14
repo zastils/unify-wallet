@@ -31,7 +31,7 @@ ApplicationWindow {
     property color panel: "#121b26"
     property color panel2: "#182333"
     property color line: "#22344a"
-    property color text: "#eaf4ff"
+    property color textColor: "#eaf4ff"
     property color muted: "#93a7bf"
     property color accent: "#1fb6e6"
     property color accent2: "#5fd4ff"
@@ -71,9 +71,9 @@ ApplicationWindow {
                     spacing: 12
                     Image {
                         source: "unify.png"
-                        width: 24; height: 24
-                        sourceSize.width: 24
-                        sourceSize.height: 24
+                        width: 28; height: 28
+                        sourceSize.width: 28
+                        sourceSize.height: 28
                         fillMode: Image.PreserveAspectFit
                         smooth: true
                     }
@@ -150,7 +150,7 @@ ApplicationWindow {
                     anchors.fill: parent
                     anchors.leftMargin: 28
                     anchors.rightMargin: 28
-                    Text { text: ["Overview","Send","Receive","Transactions","Network"][currentPage]; color: text; font.pixelSize: 24; font.bold: true }
+                    Text { text: ["Overview","Send","Receive","Transactions","Network"][currentPage]; color: textColor; font.pixelSize: 24; font.bold: true }
                     Item { Layout.fillWidth: true }
                     Rectangle {
                         radius: 999; color: "#102030"; border.color: "#1f5670"; height: 34; width: statusRow.implicitWidth + 24
@@ -235,7 +235,7 @@ ApplicationWindow {
                         spacing: 18
                         Repeater {
                             model: [
-                                {name: "Available balance", value: fmt2(wallet.balance), unit: "UNIFY", color: text},
+                                {name: "Available balance", value: fmt2(wallet.balance), unit: "UNIFY", color: textColor},
                                 {name: "Stake", value: fmt2(wallet.stake), unit: "UNIFY", color: accent},
                                 {name: "Unconfirmed", value: fmt2(wallet.unconfirmed), unit: "UNIFY", color: warn}
                             ]
@@ -299,7 +299,7 @@ ApplicationWindow {
                                         Column {
                                             Layout.fillWidth: true
                                             spacing: 3
-                                            Text { text: (model.label && String(model.label).length > 0) ? model.label : (model.address || "Transaction"); color: text; font.pixelSize: 13; elide: Text.ElideRight; width: parent.width }
+                                            Text { text: (model.label && String(model.label).length > 0) ? model.label : (model.address || "Transaction"); color: textColor; font.pixelSize: 13; elide: Text.ElideRight; width: parent.width }
                                             Text { text: model.date ? Qt.formatDateTime(model.date, "yyyy-MM-dd hh:mm") : ""; color: muted; font.pixelSize: 11 }
                                         }
                                         Text { text: model.formattedAmount || ""; color: (String(model.formattedAmount||"").indexOf("-") >= 0) ? danger : good; font.pixelSize: 13; font.bold: true }
@@ -392,7 +392,7 @@ ApplicationWindow {
                                 text: "Clear"
                                 padding: 10
                                 background: Rectangle { radius: 8; color: parent.down ? "#263141" : "#1b2430"; border.color: line }
-                                contentItem: Text { text: parent.text; color: text; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                contentItem: Text { text: parent.text; color: textColor; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                                 onClicked: { sendAddress.text = ""; sendAmount.text = ""; sendLabel.text = "" }
                             }
                         }
@@ -418,13 +418,13 @@ ApplicationWindow {
                                 anchors.fill: parent; anchors.margins: 14; spacing: 12
                                 Column { Layout.fillWidth: true; spacing: 4
                                     Text { text: "Current receive address"; color: muted; font.pixelSize: 11 }
-                                    Text { text: wallet.receiveAddress || "No address yet — generate one"; color: text; font.pixelSize: 14; font.family: "monospace"; elide: Text.ElideMiddle; wrapMode: Text.NoWrap; Layout.fillWidth: true }
+                                    Text { text: wallet.receiveAddress || "No address yet — generate one"; color: textColor; font.pixelSize: 14; font.family: "monospace"; elide: Text.ElideMiddle; wrapMode: Text.NoWrap; Layout.fillWidth: true }
                                 }
                                 Button {
                                     text: "Copy"
                                     padding: 10
                                     background: Rectangle { radius: 8; color: parent.down ? "#263141" : "#1b2430"; border.color: line }
-                                    contentItem: Text { text: parent.text; color: text; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                    contentItem: Text { text: parent.text; color: textColor; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                                     onClicked: wallet.copyReceiveAddress()
                                 }
                                 Button {
@@ -457,7 +457,7 @@ ApplicationWindow {
                                     RowLayout {
                                         anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
                                         Text { text: (model.label && String(model.label).length > 0) ? model.label : "(no label)"; color: muted; font.pixelSize: 12; Layout.preferredWidth: 180; elide: Text.ElideRight }
-                                        Text { text: model.address || ""; color: text; font.pixelSize: 12; font.family: "monospace"; Layout.fillWidth: true; elide: Text.ElideMiddle }
+                                        Text { text: model.address || ""; color: textColor; font.pixelSize: 12; font.family: "monospace"; Layout.fillWidth: true; elide: Text.ElideMiddle }
                                     }
                                     MouseArea { anchors.fill: parent; onClicked: { sendAddress.text = model.address || ""; currentPage = 1 } }
                                 }
@@ -488,7 +488,7 @@ ApplicationWindow {
                                 RowLayout {
                                     anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14
                                     Column { Layout.fillWidth: true; spacing: 3
-                                        Text { text: (model.label && String(model.label).length > 0) ? model.label : (model.address || "Transaction"); color: text; font.pixelSize: 13; elide: Text.ElideRight; width: parent.width }
+                                        Text { text: (model.label && String(model.label).length > 0) ? model.label : (model.address || "Transaction"); color: textColor; font.pixelSize: 13; elide: Text.ElideRight; width: parent.width }
                                         Text { text: (model.date ? Qt.formatDateTime(model.date, "yyyy-MM-dd hh:mm") : "") + (model.address ? "  •  " + model.address : ""); color: muted; font.pixelSize: 11; elide: Text.ElideMiddle; width: parent.width }
                                     }
                                     Text { text: model.formattedAmount || ""; color: (String(model.formattedAmount||"").indexOf("-") >= 0) ? danger : good; font.pixelSize: 14; font.bold: true }
@@ -509,15 +509,15 @@ ApplicationWindow {
                         GridLayout {
                             columns: 2; columnSpacing: 24; rowSpacing: 12
                             Text { text: "Connections"; color: muted; font.pixelSize: 14 }
-                            Text { text: String(client.connections || 0); color: text; font.pixelSize: 14; font.bold: true }
+                            Text { text: String(client.connections || 0); color: textColor; font.pixelSize: 14; font.bold: true }
                             Text { text: "Blocks"; color: muted; font.pixelSize: 14 }
-                            Text { text: String(client.blocks || 0); color: text; font.pixelSize: 14; font.bold: true }
+                            Text { text: String(client.blocks || 0); color: textColor; font.pixelSize: 14; font.bold: true }
                             Text { text: "Version"; color: muted; font.pixelSize: 14 }
-                            Text { text: client.version || ""; color: text; font.pixelSize: 14; font.bold: true }
+                            Text { text: client.version || ""; color: textColor; font.pixelSize: 14; font.bold: true }
                             Text { text: "Staking"; color: muted; font.pixelSize: 14 }
                             Text { text: wallet.staking ? "Active" : (wallet.locked ? "Locked" : "Inactive"); color: wallet.staking ? good : warn; font.pixelSize: 14; font.bold: true }
                             Text { text: "Balance"; color: muted; font.pixelSize: 14 }
-                            Text { text: fmt2(wallet.balance) + " UNIFY"; color: text; font.pixelSize: 14; font.bold: true }
+                            Text { text: fmt2(wallet.balance) + " UNIFY"; color: textColor; font.pixelSize: 14; font.bold: true }
                         }
 
                         Rectangle { Layout.fillWidth: true; height: 1; color: line }
@@ -548,7 +548,7 @@ ApplicationWindow {
                                 text: "Lock"
                                 padding: 10
                                 background: Rectangle { radius: 8; color: parent.down ? "#263141" : "#1b2430"; border.color: line }
-                                contentItem: Text { text: parent.text; color: text; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                contentItem: Text { text: parent.text; color: textColor; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                                 onClicked: wallet.lock()
                             }
                         }
