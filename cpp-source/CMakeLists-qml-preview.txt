@@ -1,0 +1,11 @@
+cmake_minimum_required(VERSION 3.16)
+project(unify-qml-preview CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick)
+add_executable(unify-qml-preview
+  src/qt/qml_preview.cpp
+  src/qt/qml.qrc
+)
+target_link_libraries(unify-qml-preview PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
