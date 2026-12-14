@@ -147,6 +147,28 @@ QString QmlWalletBridge::copyReceiveAddress()
     return m_receiveAddress;
 }
 
+QString QmlWalletBridge::backupWallet(const QString &path)
+{
+    if (!walletModel) { setStatus("No wallet loaded."); return "No wallet loaded."; }
+    QString p = path;
+    if (p.startsWith("file://")) p = p.mid(7);
+    if (p.isEmpty()) { setStatus("No backup path selected."); return "No backup path selected."; }
+    bool ok = walletModel->backupWallet(p);
+    if (ok) setStatus("Wallet backup saved.");
+    else setStatus("Backup failed.");
+    return ok ? "Wallet backup saved." : "Backup failed.";
+}
+
+QString QmlWalletBridge::aboutText() const
+{
+    return QString("Unify Wallet
+
+A modern Qt/QML interface for the Unify network.
+
+Use 'Backup wallet' to save an encrypted copy of wallet.dat.
+Keep backups offline and protect your passphrase.");
+}
+
 void QmlClientBridge::setClientModel(ClientModel *m)
 {
     clientModel = m;

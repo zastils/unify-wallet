@@ -27,6 +27,8 @@ public:
     Q_INVOKABLE bool unlock(const QString &, bool) { m_status = "Unlock is disabled in preview."; emit statusMessageChanged(); return false; }
     Q_INVOKABLE void lock() { m_status = "Lock is disabled in preview."; emit statusMessageChanged(); }
     Q_INVOKABLE QString copyReceiveAddress() { m_status = "Address copied (preview)."; emit statusMessageChanged(); return receiveAddress(); }
+    Q_INVOKABLE QString backupWallet(const QString &) { m_status = "Backup is disabled in preview."; emit statusMessageChanged(); return m_status; }
+    Q_INVOKABLE QString aboutText() const { return QStringLiteral("Unify Wallet preview"); }
 signals:
     void statusMessageChanged();
 private:

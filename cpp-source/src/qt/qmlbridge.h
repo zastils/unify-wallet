@@ -35,6 +35,8 @@ public:
     Q_INVOKABLE bool unlock(const QString &passphrase, bool forStakingOnly);
     Q_INVOKABLE void lock();
     Q_INVOKABLE QString copyReceiveAddress();
+    Q_INVOKABLE QString backupWallet(const QString &path);
+    Q_INVOKABLE QString aboutText() const;
 
 signals:
     void changed();

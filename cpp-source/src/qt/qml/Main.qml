@@ -19,7 +19,7 @@ ApplicationWindow {
     palette.text: "#e8eef6"
     palette.button: "#1b2430"
     palette.buttonText: "#e8eef6"
-    palette.highlight: "#4ea1ff"
+    palette.highlight: "#2eb8f2"
     palette.highlightedText: "#08111b"
     palette.placeholderText: "#7f8da0"
 
@@ -30,7 +30,7 @@ ApplicationWindow {
     property color line: "#2a3442"
     property color text: "#e8eef6"
     property color muted: "#9aa8b7"
-    property color accent: "#4ea1ff"
+    property color accent: "#2eb8f2"
     property color good: "#53d18f"
     property color warn: "#f0c36a"
     property color danger: "#ff8d8d"
@@ -67,14 +67,14 @@ ApplicationWindow {
                     spacing: 12
                     Image {
                         source: "unify.png"
-                        width: 42; height: 42
+                        width: 30; height: 30
                         fillMode: Image.PreserveAspectFit
                         smooth: true
                         mipmap: true
                     }
                     Column {
                         Layout.fillWidth: true
-                        Text { text: "UNIFY"; color: text; font.pixelSize: 22; font.bold: true; font.letterSpacing: 1 }
+                        Text { text: "UNIFY"; color: accent; font.pixelSize: 22; font.bold: true; font.letterSpacing: 1 }
                         Text { text: "Wallet"; color: muted; font.pixelSize: 12 }
                     }
                 }
@@ -157,6 +157,46 @@ ApplicationWindow {
                     Rectangle {
                         radius: 999; color: "#162130"; border.color: line; height: 34; width: blk.implicitWidth + 24
                         Text { id: blk; anchors.centerIn: parent; text: "Block " + (client.blocks || 0); color: muted; font.pixelSize: 12 }
+                    }
+
+                    Rectangle {
+                        id: menuBtn
+                        radius: 8; color: menuArea.containsMouse ? "#1b2735" : "#162130"
+                        border.color: line; height: 34; width: 88
+                        Text { anchors.centerIn: parent; text: "Menu"; color: "#e8eef6"; font.pixelSize: 12 }
+                        MouseArea {
+                            id: menuArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: appMenu.open()
+                        }
+                        Menu {
+                            id: appMenu
+                            y: parent.height + 4
+                            palette.window: "#171d26"
+                            palette.windowText: "#e8eef6"
+                            palette.text: "#e8eef6"
+                            palette.base: "#171d26"
+                            palette.highlight: "#2eb8f2"
+                            palette.highlightedText: "#08111b"
+                            background: Rectangle { implicitWidth: 180; color: "#171d26"; border.color: "#2a3442"; radius: 8 }
+                            delegate: MenuItem {
+                                id: mi
+                                contentItem: Text {
+                                    text: mi.text
+                                    color: mi.highlighted ? "#08111b" : "#e8eef6"
+                                    font.pixelSize: 13
+                                    verticalAlignment: Text.AlignVCenter
+                                    leftPadding: 8
+                                }
+                                background: Rectangle { color: mi.highlighted ? "#2eb8f2" : "transparent"; radius: 4 }
+                            }
+                            MenuItem { text: "Backup wallet..."; onTriggered: backupDialog.open() }
+                            MenuItem { text: "Lock wallet"; onTriggered: wallet.lock() }
+                            MenuSeparator {
+                                contentItem: Rectangle { implicitHeight: 1; color: "#2a3442" }
+                            }
+                            MenuItem { text: "Console / Info"; onTriggered: consoleDialog.open() }
+                            MenuItem { text: "About"; onTriggered: aboutDialog.open() }
+                        }
                     }
                 }
             }
@@ -291,7 +331,9 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 placeholderText: "U... address"
                                 placeholderTextColor: "#6f7f92"
-                                color: text
+                                color: "#e8eef6"
+                                selectionColor: "#2eb8f2"
+                                selectedTextColor: "#08111b"
                                 background: Rectangle { radius: 8; color: "#111821"; border.color: sendAddress.activeFocus ? accent : line }
                                 padding: 10
                                 selectByMouse: true
@@ -303,7 +345,9 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 placeholderText: "Optional label"
                                 placeholderTextColor: "#6f7f92"
-                                color: text
+                                color: "#e8eef6"
+                                selectionColor: "#2eb8f2"
+                                selectedTextColor: "#08111b"
                                 background: Rectangle { radius: 8; color: "#111821"; border.color: sendLabel.activeFocus ? accent : line }
                                 padding: 10
                                 selectByMouse: true
@@ -315,7 +359,9 @@ ApplicationWindow {
                                 Layout.preferredWidth: 260
                                 placeholderText: "0.00"
                                 placeholderTextColor: "#6f7f92"
-                                color: text
+                                color: "#e8eef6"
+                                selectionColor: "#2eb8f2"
+                                selectedTextColor: "#08111b"
                                 background: Rectangle { radius: 8; color: "#111821"; border.color: sendAmount.activeFocus ? accent : line }
                                 padding: 10
                                 selectByMouse: true
@@ -479,7 +525,9 @@ ApplicationWindow {
                                 placeholderText: "Passphrase"
                                 placeholderTextColor: "#6f7f92"
                                 echoMode: TextInput.Password
-                                color: text
+                                color: "#e8eef6"
+                                selectionColor: "#2eb8f2"
+                                selectedTextColor: "#08111b"
                                 background: Rectangle { radius: 8; color: "#111821"; border.color: passField.activeFocus ? accent : line }
                                 padding: 10
                                 selectByMouse: true
@@ -501,6 +549,115 @@ ApplicationWindow {
                         }
                         Item { Layout.fillHeight: true }
                     }
+                }
+            }
+        }
+    }
+
+    Dialog {
+        id: aboutDialog
+        title: "About Unify Wallet"
+        palette.window: "#171d26"
+        palette.windowText: "#e8eef6"
+        palette.text: "#e8eef6"
+        palette.button: "#1b2430"
+        palette.buttonText: "#e8eef6"
+        palette.base: "#111821"
+        modal: true
+        anchors.centerIn: parent
+        width: 460
+        standardButtons: Dialog.Ok
+        background: Rectangle { color: "#171d26"; border.color: "#2a3442"; radius: 12 }
+        contentItem: Column {
+            spacing: 10
+            padding: 8
+            Text { text: "Unify Wallet"; color: "#2eb8f2"; font.pixelSize: 22; font.bold: true }
+            Text { text: wallet && wallet.aboutText ? "" : "" ; visible: false }
+            Text {
+                width: 400
+                wrapMode: Text.WordWrap
+                color: "#e8eef6"
+                font.pixelSize: 13
+                text: "Modern Qt/QML interface for the Unify network.\n\nVersion: " + (client.version || "unknown") + "\n\nBack up your wallet regularly and keep the backup offline."
+            }
+        }
+    }
+
+    Dialog {
+        id: consoleDialog
+        title: "Console / Info"
+        palette.window: "#171d26"
+        palette.windowText: "#e8eef6"
+        palette.text: "#e8eef6"
+        palette.button: "#1b2430"
+        palette.buttonText: "#e8eef6"
+        palette.base: "#111821"
+        modal: true
+        anchors.centerIn: parent
+        width: 560
+        standardButtons: Dialog.Close
+        background: Rectangle { color: "#171d26"; border.color: "#2a3442"; radius: 12 }
+        contentItem: ColumnLayout {
+            spacing: 10
+            width: 520
+            Text { text: "Wallet / network info"; color: "#2eb8f2"; font.pixelSize: 18; font.bold: true }
+            Text { text: "Connections: " + (client.connections || 0); color: "#e8eef6"; font.pixelSize: 13 }
+            Text { text: "Blocks: " + (client.blocks || 0); color: "#e8eef6"; font.pixelSize: 13 }
+            Text { text: "Version: " + (client.version || ""); color: "#e8eef6"; font.pixelSize: 13 }
+            Text { text: "Balance: " + Number(wallet.balance || 0).toLocaleString(Qt.locale(), 'f', 8) + " UNIFY"; color: "#e8eef6"; font.pixelSize: 13 }
+            Text { text: "Staking: " + (wallet.staking ? "active" : (wallet.locked ? "locked" : "inactive")); color: "#e8eef6"; font.pixelSize: 13 }
+            Text { text: "Receive address: " + (wallet.receiveAddress || ""); color: "#9aa8b7"; font.pixelSize: 12; wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
+            Rectangle { Layout.fillWidth: true; height: 1; color: "#2a3442" }
+            Text { text: "Full RPC console can be wired next (same core RPC backend)."; color: "#9aa8b7"; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        }
+    }
+
+    Dialog {
+        id: backupDialog
+        title: "Backup wallet"
+        palette.window: "#171d26"
+        palette.windowText: "#e8eef6"
+        palette.text: "#e8eef6"
+        palette.button: "#1b2430"
+        palette.buttonText: "#e8eef6"
+        palette.base: "#111821"
+        modal: true
+        anchors.centerIn: parent
+        width: 520
+        standardButtons: Dialog.Cancel
+        background: Rectangle { color: "#171d26"; border.color: "#2a3442"; radius: 12 }
+        contentItem: ColumnLayout {
+            spacing: 12
+            width: 480
+            Text { text: "Save a backup copy of wallet.dat"; color: "#e8eef6"; font.pixelSize: 14; font.bold: true }
+            Text { text: "Choose a path (local folder or mounted USB)."; color: "#9aa8b7"; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+            TextField {
+                id: backupPath
+                Layout.fillWidth: true
+                placeholderText: "/home/zastil/wallet-backup.dat"
+                placeholderTextColor: "#6f7f92"
+                color: "#e8eef6"
+                selectionColor: "#2eb8f2"
+                selectedTextColor: "#08111b"
+                background: Rectangle { radius: 8; color: "#111821"; border.color: backupPath.activeFocus ? "#2eb8f2" : "#2a3442" }
+                padding: 10
+                selectByMouse: true
+            }
+            RowLayout {
+                spacing: 10
+                Button {
+                    text: "Save backup"
+                    padding: 10
+                    background: Rectangle { radius: 8; color: parent.down ? "#2279a8" : "#2eb8f2" }
+                    contentItem: Text { text: parent.text; color: "#08111b"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                    onClicked: { wallet.backupWallet(backupPath.text); backupDialog.close() }
+                }
+                Button {
+                    text: "Cancel"
+                    padding: 10
+                    background: Rectangle { radius: 8; color: "#1b2430"; border.color: "#2a3442" }
+                    contentItem: Text { text: parent.text; color: "#e8eef6"; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                    onClicked: backupDialog.close()
                 }
             }
         }
