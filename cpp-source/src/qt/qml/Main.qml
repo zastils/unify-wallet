@@ -201,6 +201,10 @@ ApplicationWindow {
                             }
                             MenuItem { text: "Console / Info"; onTriggered: consoleDialog.open() }
                             MenuItem { text: "About"; onTriggered: aboutDialog.open() }
+                            MenuSeparator {
+                                contentItem: Rectangle { implicitHeight: 1; color: "#22344a" }
+                            }
+                            MenuItem { text: "Close wallet"; onTriggered: Qt.quit() }
                         }
                     }
                 }
