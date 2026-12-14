@@ -10,28 +10,32 @@ ApplicationWindow {
     minimumWidth: 980
     minimumHeight: 640
     title: "Unify Wallet"
-    color: "#0f141a"
+    color: bg
 
-    palette.window: "#0f141a"
-    palette.windowText: "#e8eef6"
-    palette.base: "#111821"
-    palette.alternateBase: "#1d2632"
-    palette.text: "#e8eef6"
-    palette.button: "#1b2430"
-    palette.buttonText: "#e8eef6"
-    palette.highlight: "#2eb8f2"
-    palette.highlightedText: "#08111b"
-    palette.placeholderText: "#7f8da0"
+    palette.window: "#0b1118"
+    palette.windowText: "#eaf4ff"
+    palette.base: "#101a24"
+    palette.alternateBase: "#182333"
+    palette.text: "#eaf4ff"
+    palette.button: "#182333"
+    palette.buttonText: "#eaf4ff"
+    palette.highlight: "#1fb6e6"
+    palette.highlightedText: "#06131a"
+    palette.placeholderText: "#7f93aa"
+    palette.mid: "#22344a"
+    palette.dark: "#0b1118"
+    palette.light: "#5fd4ff"
 
     property int currentPage: 0
-    property color bg: "#0f141a"
-    property color panel: "#171d26"
-    property color panel2: "#1d2632"
-    property color line: "#2a3442"
-    property color text: "#e8eef6"
-    property color muted: "#9aa8b7"
-    property color accent: "#2eb8f2"
-    property color good: "#53d18f"
+    property color bg: "#0b1118"
+    property color panel: "#121b26"
+    property color panel2: "#182333"
+    property color line: "#22344a"
+    property color text: "#eaf4ff"
+    property color muted: "#93a7bf"
+    property color accent: "#1fb6e6"
+    property color accent2: "#5fd4ff"
+    property color good: "#45d39a"
     property color warn: "#f0c36a"
     property color danger: "#ff8d8d"
 
@@ -54,7 +58,7 @@ ApplicationWindow {
         Rectangle {
             Layout.preferredWidth: 240
             Layout.fillHeight: true
-            color: "#121820"
+            color: "#0e1722"
             border.color: line
 
             ColumnLayout {
@@ -93,14 +97,14 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         height: 44
                         radius: 10
-                        color: currentPage === modelData.idx ? "#1b2735" : "transparent"
-                        border.color: currentPage === modelData.idx ? "#2d4765" : "transparent"
+                        color: currentPage === modelData.idx ? "#13283a" : "transparent"
+                        border.color: currentPage === modelData.idx ? "#1f5670" : "transparent"
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             anchors.left: parent.left
                             anchors.leftMargin: 14
                             text: modelData.label
-                            color: currentPage === modelData.idx ? text : muted
+                            color: currentPage === modelData.idx ? accent2 : muted
                             font.pixelSize: 14
                             font.weight: currentPage === modelData.idx ? Font.DemiBold : Font.Normal
                             elide: Text.ElideRight
@@ -139,7 +143,7 @@ ApplicationWindow {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 72
-                color: "#121820"
+                color: "#0e1722"
                 border.color: line
                 RowLayout {
                     anchors.fill: parent
@@ -148,22 +152,22 @@ ApplicationWindow {
                     Text { text: ["Overview","Send","Receive","Transactions","Network"][currentPage]; color: text; font.pixelSize: 24; font.bold: true }
                     Item { Layout.fillWidth: true }
                     Rectangle {
-                        radius: 999; color: "#162130"; border.color: "#29415f"; height: 34; width: statusRow.implicitWidth + 24
+                        radius: 999; color: "#102030"; border.color: "#1f5670"; height: 34; width: statusRow.implicitWidth + 24
                         Row { id: statusRow; anchors.centerIn: parent; spacing: 8
                             Rectangle { width: 8; height: 8; radius: 4; color: (client.connections||0) > 0 ? good : warn; anchors.verticalCenter: parent.verticalCenter }
                             Text { text: (client.connections||0) > 0 ? "Connected" : "No peers"; color: muted; font.pixelSize: 12 }
                         }
                     }
                     Rectangle {
-                        radius: 999; color: "#162130"; border.color: line; height: 34; width: blk.implicitWidth + 24
+                        radius: 999; color: "#102030"; border.color: line; height: 34; width: blk.implicitWidth + 24
                         Text { id: blk; anchors.centerIn: parent; text: "Block " + (client.blocks || 0); color: muted; font.pixelSize: 12 }
                     }
 
                     Rectangle {
                         id: menuBtn
-                        radius: 8; color: menuArea.containsMouse ? "#1b2735" : "#162130"
+                        radius: 8; color: menuArea.containsMouse ? "#13283a" : "#102030"
                         border.color: line; height: 34; width: 88
-                        Text { anchors.centerIn: parent; text: "Menu"; color: "#e8eef6"; font.pixelSize: 12 }
+                        Text { anchors.centerIn: parent; text: "Menu"; color: "#eaf4ff"; font.pixelSize: 12 }
                         MouseArea {
                             id: menuArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: appMenu.open()
@@ -177,22 +181,22 @@ ApplicationWindow {
                             palette.base: "#171d26"
                             palette.highlight: "#2eb8f2"
                             palette.highlightedText: "#08111b"
-                            background: Rectangle { implicitWidth: 180; color: "#171d26"; border.color: "#2a3442"; radius: 8 }
+                            background: Rectangle { implicitWidth: 180; color: "#171d26"; border.color: "#22344a"; radius: 8 }
                             delegate: MenuItem {
                                 id: mi
                                 contentItem: Text {
                                     text: mi.text
-                                    color: mi.highlighted ? "#08111b" : "#e8eef6"
+                                    color: mi.highlighted ? "#06131a" : "#eaf4ff"
                                     font.pixelSize: 13
                                     verticalAlignment: Text.AlignVCenter
                                     leftPadding: 8
                                 }
-                                background: Rectangle { color: mi.highlighted ? "#2eb8f2" : "transparent"; radius: 4 }
+                                background: Rectangle { color: mi.highlighted ? "#1fb6e6" : "transparent"; radius: 4 }
                             }
                             MenuItem { text: "Backup wallet..."; onTriggered: backupDialog.open() }
                             MenuItem { text: "Lock wallet"; onTriggered: wallet.lock() }
                             MenuSeparator {
-                                contentItem: Rectangle { implicitHeight: 1; color: "#2a3442" }
+                                contentItem: Rectangle { implicitHeight: 1; color: "#22344a" }
                             }
                             MenuItem { text: "Console / Info"; onTriggered: consoleDialog.open() }
                             MenuItem { text: "About"; onTriggered: aboutDialog.open() }
@@ -206,8 +210,8 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.preferredHeight: wallet.statusMessage && wallet.statusMessage.length > 0 ? 38 : 0
                 visible: wallet.statusMessage && wallet.statusMessage.length > 0
-                color: "#162130"
-                border.color: "#29415f"
+                color: "#102030"
+                border.color: "#1f5670"
                 Text {
                     anchors.centerIn: parent
                     text: wallet.statusMessage || ""
@@ -331,10 +335,10 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 placeholderText: "U... address"
                                 placeholderTextColor: "#6f7f92"
-                                color: "#e8eef6"
-                                selectionColor: "#2eb8f2"
+                                color: "#eaf4ff"
+                                selectionColor: "#1fb6e6"
                                 selectedTextColor: "#08111b"
-                                background: Rectangle { radius: 8; color: "#111821"; border.color: sendAddress.activeFocus ? accent : line }
+                                background: Rectangle { radius: 8; color: "#101a24"; border.color: sendAddress.activeFocus ? "#1fb6e6" : "#22344a" }
                                 padding: 10
                                 selectByMouse: true
                             }
@@ -345,10 +349,10 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 placeholderText: "Optional label"
                                 placeholderTextColor: "#6f7f92"
-                                color: "#e8eef6"
-                                selectionColor: "#2eb8f2"
+                                color: "#eaf4ff"
+                                selectionColor: "#1fb6e6"
                                 selectedTextColor: "#08111b"
-                                background: Rectangle { radius: 8; color: "#111821"; border.color: sendLabel.activeFocus ? accent : line }
+                                background: Rectangle { radius: 8; color: "#101a24"; border.color: sendLabel.activeFocus ? "#1fb6e6" : "#22344a" }
                                 padding: 10
                                 selectByMouse: true
                             }
@@ -359,10 +363,10 @@ ApplicationWindow {
                                 Layout.preferredWidth: 260
                                 placeholderText: "0.00"
                                 placeholderTextColor: "#6f7f92"
-                                color: "#e8eef6"
-                                selectionColor: "#2eb8f2"
+                                color: "#eaf4ff"
+                                selectionColor: "#1fb6e6"
                                 selectedTextColor: "#08111b"
-                                background: Rectangle { radius: 8; color: "#111821"; border.color: sendAmount.activeFocus ? accent : line }
+                                background: Rectangle { radius: 8; color: "#101a24"; border.color: sendAmount.activeFocus ? "#1fb6e6" : "#22344a" }
                                 padding: 10
                                 selectByMouse: true
                                 validator: DoubleValidator { bottom: 0; decimals: 8 }
@@ -374,8 +378,8 @@ ApplicationWindow {
                             Button {
                                 text: "Send"
                                 padding: 10
-                                background: Rectangle { radius: 8; color: parent.down ? "#2f6fb0" : accent }
-                                contentItem: Text { text: parent.text; color: "#08111b"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                background: Rectangle { radius: 8; color: parent.down ? "#1796bf" : "#1fb6e6" }
+                                contentItem: Text { text: parent.text; color: "#06131a"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                                 onClicked: {
                                     var res = wallet.sendToAddress(sendAddress.text.trim(), sendAmount.text.trim(), sendLabel.text)
                                     if (String(res).indexOf("sent") >= 0 || String(res).indexOf("Sent") >= 0) {
@@ -407,7 +411,7 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 72
                             radius: 12
-                            color: "#111821"
+                            color: "#101a24"
                             border.color: line
                             RowLayout {
                                 anchors.fill: parent; anchors.margins: 14; spacing: 12
@@ -425,8 +429,8 @@ ApplicationWindow {
                                 Button {
                                     text: "New address"
                                     padding: 10
-                                    background: Rectangle { radius: 8; color: parent.down ? "#2f6fb0" : accent }
-                                    contentItem: Text { text: parent.text; color: "#08111b"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                    background: Rectangle { radius: 8; color: parent.down ? "#1796bf" : "#1fb6e6" }
+                                    contentItem: Text { text: parent.text; color: "#06131a"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                                     onClicked: wallet.newAddress("Receive")
                                 }
                             }
@@ -437,7 +441,7 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             radius: 10
-                            color: "#111821"
+                            color: "#101a24"
                             border.color: line
                             ListView {
                                 anchors.fill: parent; anchors.margins: 8
@@ -525,18 +529,18 @@ ApplicationWindow {
                                 placeholderText: "Passphrase"
                                 placeholderTextColor: "#6f7f92"
                                 echoMode: TextInput.Password
-                                color: "#e8eef6"
-                                selectionColor: "#2eb8f2"
+                                color: "#eaf4ff"
+                                selectionColor: "#1fb6e6"
                                 selectedTextColor: "#08111b"
-                                background: Rectangle { radius: 8; color: "#111821"; border.color: passField.activeFocus ? accent : line }
+                                background: Rectangle { radius: 8; color: "#101a24"; border.color: passField.activeFocus ? "#1fb6e6" : "#22344a" }
                                 padding: 10
                                 selectByMouse: true
                             }
                             Button {
                                 text: "Unlock for staking"
                                 padding: 10
-                                background: Rectangle { radius: 8; color: parent.down ? "#2f6fb0" : accent }
-                                contentItem: Text { text: parent.text; color: "#08111b"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                background: Rectangle { radius: 8; color: parent.down ? "#1796bf" : "#1fb6e6" }
+                                contentItem: Text { text: parent.text; color: "#06131a"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                                 onClicked: { wallet.unlock(passField.text, true); passField.text = "" }
                             }
                             Button {
@@ -557,6 +561,14 @@ ApplicationWindow {
     Dialog {
         id: aboutDialog
         title: "About Unify Wallet"
+        header: Label {
+            text: aboutDialog.title
+            color: "#eaf4ff"
+            font.pixelSize: 16
+            font.bold: true
+            padding: 16
+            background: Rectangle { color: "#121b26"; radius: 12 }
+        }
         palette.window: "#171d26"
         palette.windowText: "#e8eef6"
         palette.text: "#e8eef6"
@@ -566,17 +578,25 @@ ApplicationWindow {
         modal: true
         anchors.centerIn: parent
         width: 460
-        standardButtons: Dialog.Ok
-        background: Rectangle { color: "#171d26"; border.color: "#2a3442"; radius: 12 }
+        background: Rectangle { color: "#121b26"; border.color: "#22344a"; radius: 12 }
+        footer: DialogButtonBox {
+            background: Rectangle { color: "#121b26"; radius: 12 }
+            Button {
+                text: "Close"
+                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
+                contentItem: Text { text: parent.text; color: "#06131a"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                background: Rectangle { radius: 8; color: parent.down ? "#1796bf" : "#1fb6e6" }
+            }
+        }
         contentItem: Column {
             spacing: 10
             padding: 8
-            Text { text: "Unify Wallet"; color: "#2eb8f2"; font.pixelSize: 22; font.bold: true }
+            Text { text: "Unify Wallet"; color: "#1fb6e6"; font.pixelSize: 22; font.bold: true }
             Text { text: wallet && wallet.aboutText ? "" : "" ; visible: false }
             Text {
                 width: 400
                 wrapMode: Text.WordWrap
-                color: "#e8eef6"
+                color: "#eaf4ff"
                 font.pixelSize: 13
                 text: "Modern Qt/QML interface for the Unify network.\n\nVersion: " + (client.version || "unknown") + "\n\nBack up your wallet regularly and keep the backup offline."
             }
@@ -586,6 +606,14 @@ ApplicationWindow {
     Dialog {
         id: consoleDialog
         title: "Console / Info"
+        header: Label {
+            text: consoleDialog.title
+            color: "#eaf4ff"
+            font.pixelSize: 16
+            font.bold: true
+            padding: 16
+            background: Rectangle { color: "#121b26"; radius: 12 }
+        }
         palette.window: "#171d26"
         palette.windowText: "#e8eef6"
         palette.text: "#e8eef6"
@@ -595,26 +623,42 @@ ApplicationWindow {
         modal: true
         anchors.centerIn: parent
         width: 560
-        standardButtons: Dialog.Close
-        background: Rectangle { color: "#171d26"; border.color: "#2a3442"; radius: 12 }
+        background: Rectangle { color: "#121b26"; border.color: "#22344a"; radius: 12 }
+        footer: DialogButtonBox {
+            background: Rectangle { color: "#121b26"; radius: 12 }
+            Button {
+                text: "Close"
+                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+                contentItem: Text { text: parent.text; color: "#eaf4ff"; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                background: Rectangle { radius: 8; color: "#182333"; border.color: "#22344a" }
+            }
+        }
         contentItem: ColumnLayout {
             spacing: 10
             width: 520
-            Text { text: "Wallet / network info"; color: "#2eb8f2"; font.pixelSize: 18; font.bold: true }
-            Text { text: "Connections: " + (client.connections || 0); color: "#e8eef6"; font.pixelSize: 13 }
-            Text { text: "Blocks: " + (client.blocks || 0); color: "#e8eef6"; font.pixelSize: 13 }
-            Text { text: "Version: " + (client.version || ""); color: "#e8eef6"; font.pixelSize: 13 }
-            Text { text: "Balance: " + Number(wallet.balance || 0).toLocaleString(Qt.locale(), 'f', 8) + " UNIFY"; color: "#e8eef6"; font.pixelSize: 13 }
-            Text { text: "Staking: " + (wallet.staking ? "active" : (wallet.locked ? "locked" : "inactive")); color: "#e8eef6"; font.pixelSize: 13 }
-            Text { text: "Receive address: " + (wallet.receiveAddress || ""); color: "#9aa8b7"; font.pixelSize: 12; wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
-            Rectangle { Layout.fillWidth: true; height: 1; color: "#2a3442" }
-            Text { text: "Full RPC console can be wired next (same core RPC backend)."; color: "#9aa8b7"; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+            Text { text: "Wallet / network info"; color: "#1fb6e6"; font.pixelSize: 18; font.bold: true }
+            Text { text: "Connections: " + (client.connections || 0); color: "#eaf4ff"; font.pixelSize: 13 }
+            Text { text: "Blocks: " + (client.blocks || 0); color: "#eaf4ff"; font.pixelSize: 13 }
+            Text { text: "Version: " + (client.version || ""); color: "#eaf4ff"; font.pixelSize: 13 }
+            Text { text: "Balance: " + Number(wallet.balance || 0).toLocaleString(Qt.locale(), 'f', 8) + " UNIFY"; color: "#eaf4ff"; font.pixelSize: 13 }
+            Text { text: "Staking: " + (wallet.staking ? "active" : (wallet.locked ? "locked" : "inactive")); color: "#eaf4ff"; font.pixelSize: 13 }
+            Text { text: "Receive address: " + (wallet.receiveAddress || ""); color: "#93a7bf"; font.pixelSize: 12; wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
+            Rectangle { Layout.fillWidth: true; height: 1; color: "#22344a" }
+            Text { text: "Full RPC console can be wired next (same core RPC backend)."; color: "#93a7bf"; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         }
     }
 
     Dialog {
         id: backupDialog
         title: "Backup wallet"
+        header: Label {
+            text: backupDialog.title
+            color: "#eaf4ff"
+            font.pixelSize: 16
+            font.bold: true
+            padding: 16
+            background: Rectangle { color: "#121b26"; radius: 12 }
+        }
         palette.window: "#171d26"
         palette.windowText: "#e8eef6"
         palette.text: "#e8eef6"
@@ -624,22 +668,21 @@ ApplicationWindow {
         modal: true
         anchors.centerIn: parent
         width: 520
-        standardButtons: Dialog.Cancel
-        background: Rectangle { color: "#171d26"; border.color: "#2a3442"; radius: 12 }
+        background: Rectangle { color: "#121b26"; border.color: "#22344a"; radius: 12 }
         contentItem: ColumnLayout {
             spacing: 12
             width: 480
-            Text { text: "Save a backup copy of wallet.dat"; color: "#e8eef6"; font.pixelSize: 14; font.bold: true }
-            Text { text: "Choose a path (local folder or mounted USB)."; color: "#9aa8b7"; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+            Text { text: "Save a backup copy of wallet.dat"; color: "#eaf4ff"; font.pixelSize: 14; font.bold: true }
+            Text { text: "Choose a path (local folder or mounted USB)."; color: "#93a7bf"; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
             TextField {
                 id: backupPath
                 Layout.fillWidth: true
                 placeholderText: "/home/zastil/wallet-backup.dat"
                 placeholderTextColor: "#6f7f92"
-                color: "#e8eef6"
-                selectionColor: "#2eb8f2"
+                color: "#eaf4ff"
+                selectionColor: "#1fb6e6"
                 selectedTextColor: "#08111b"
-                background: Rectangle { radius: 8; color: "#111821"; border.color: backupPath.activeFocus ? "#2eb8f2" : "#2a3442" }
+                background: Rectangle { radius: 8; color: "#101a24"; border.color: backupPath.activeFocus ? "#1fb6e6" : "#22344a" }
                 padding: 10
                 selectByMouse: true
             }
@@ -648,15 +691,15 @@ ApplicationWindow {
                 Button {
                     text: "Save backup"
                     padding: 10
-                    background: Rectangle { radius: 8; color: parent.down ? "#2279a8" : "#2eb8f2" }
-                    contentItem: Text { text: parent.text; color: "#08111b"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                    background: Rectangle { radius: 8; color: parent.down ? "#1796bf" : "#1fb6e6" }
+                    contentItem: Text { text: parent.text; color: "#06131a"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                     onClicked: { wallet.backupWallet(backupPath.text); backupDialog.close() }
                 }
                 Button {
                     text: "Cancel"
                     padding: 10
-                    background: Rectangle { radius: 8; color: "#1b2430"; border.color: "#2a3442" }
-                    contentItem: Text { text: parent.text; color: "#e8eef6"; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                    background: Rectangle { radius: 8; color: "#182333"; border.color: "#22344a" }
+                    contentItem: Text { text: parent.text; color: "#eaf4ff"; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                     onClicked: backupDialog.close()
                 }
             }
