@@ -71,10 +71,11 @@ ApplicationWindow {
                     spacing: 12
                     Image {
                         source: "unify.png"
-                        width: 22; height: 22
+                        width: 24; height: 24
+                        sourceSize.width: 24
+                        sourceSize.height: 24
                         fillMode: Image.PreserveAspectFit
                         smooth: true
-                        mipmap: true
                     }
                     Column {
                         Layout.fillWidth: true
@@ -249,7 +250,7 @@ ApplicationWindow {
                                     anchors.right: parent.right; anchors.rightMargin: 20
                                     anchors.verticalCenter: parent.verticalCenter
                                     spacing: 10
-                                    Text { text: modelData.name; color: muted; font.pixelSize: 13 }
+                                    Text { text: modelData.name; color: "#7fcfe8"; font.pixelSize: 13 }
                                     RowLayout {
                                         width: parent.width
                                         spacing: 8
@@ -280,7 +281,7 @@ ApplicationWindow {
                             anchors.fill: parent
                             anchors.margins: 22
                             spacing: 12
-                            Text { text: "Recent transactions"; color: text; font.pixelSize: 18; font.bold: true }
+                            Text { text: "Recent transactions"; color: "#1fb6e6"; font.pixelSize: 18; font.bold: true }
                             Rectangle { Layout.fillWidth: true; height: 1; color: line }
                             ListView {
                                 Layout.fillWidth: true
@@ -308,7 +309,7 @@ ApplicationWindow {
                                     anchors.centerIn: parent
                                     visible: !parent.model || (parent.count !== undefined && parent.count === 0)
                                     text: "No transactions yet"
-                                    color: muted; font.pixelSize: 14
+                                    color: "#93a7bf"; font.pixelSize: 14
                                 }
                             }
                         }
@@ -320,7 +321,7 @@ ApplicationWindow {
                     radius: 16; color: panel; border.color: line
                     ColumnLayout {
                         anchors.fill: parent; anchors.margins: 28; spacing: 16
-                        Text { text: "Send UNIFY"; color: text; font.pixelSize: 22; font.bold: true }
+                        Text { text: "Send UNIFY"; color: "#1fb6e6"; font.pixelSize: 22; font.bold: true }
                         Text { text: "Send coins to a Unify address. Wallet must be unlocked."; color: muted; font.pixelSize: 13; wrapMode: Text.WordWrap; Layout.fillWidth: true }
 
                         GridLayout {
@@ -404,7 +405,7 @@ ApplicationWindow {
                     radius: 16; color: panel; border.color: line
                     ColumnLayout {
                         anchors.fill: parent; anchors.margins: 28; spacing: 16
-                        Text { text: "Receive UNIFY"; color: text; font.pixelSize: 22; font.bold: true }
+                        Text { text: "Receive UNIFY"; color: "#1fb6e6"; font.pixelSize: 22; font.bold: true }
                         Text { text: "Share a receiving address. Generate a new one for each payment if you want better privacy."; color: muted; font.pixelSize: 13; wrapMode: Text.WordWrap; Layout.fillWidth: true }
 
                         Rectangle {
@@ -471,7 +472,7 @@ ApplicationWindow {
                     radius: 16; color: panel; border.color: line
                     ColumnLayout {
                         anchors.fill: parent; anchors.margins: 22; spacing: 12
-                        Text { text: "Transactions"; color: text; font.pixelSize: 22; font.bold: true }
+                        Text { text: "Transactions"; color: "#1fb6e6"; font.pixelSize: 22; font.bold: true }
                         Rectangle { Layout.fillWidth: true; height: 1; color: line }
                         ListView {
                             Layout.fillWidth: true
@@ -503,7 +504,7 @@ ApplicationWindow {
                     radius: 16; color: panel; border.color: line
                     ColumnLayout {
                         anchors.fill: parent; anchors.margins: 28; spacing: 14
-                        Text { text: "Network"; color: text; font.pixelSize: 22; font.bold: true }
+                        Text { text: "Network"; color: "#1fb6e6"; font.pixelSize: 22; font.bold: true }
                         Rectangle { Layout.fillWidth: true; height: 1; color: line }
                         GridLayout {
                             columns: 2; columnSpacing: 24; rowSpacing: 12
@@ -520,7 +521,7 @@ ApplicationWindow {
                         }
 
                         Rectangle { Layout.fillWidth: true; height: 1; color: line }
-                        Text { text: "Wallet lock"; color: text; font.pixelSize: 16; font.bold: true }
+                        Text { text: "Wallet lock"; color: "#1fb6e6"; font.pixelSize: 16; font.bold: true }
                         RowLayout {
                             spacing: 10
                             TextField {
