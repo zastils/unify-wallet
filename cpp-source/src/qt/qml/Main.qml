@@ -13,12 +13,12 @@ ApplicationWindow {
     color: bg
 
     palette.window: "#0b1118"
-    palette.windowText: "#d7effb"
+    palette.windowText: "#8fd3ee"
     palette.base: "#101a24"
     palette.alternateBase: "#182333"
-    palette.text: "#d7effb"
+    palette.text: "#8fd3ee"
     palette.button: "#182333"
-    palette.buttonText: "#d7effb"
+    palette.buttonText: "#8fd3ee"
     palette.highlight: "#1fb6e6"
     palette.highlightedText: "#06131a"
     palette.placeholderText: "#7f93aa"
@@ -31,7 +31,7 @@ ApplicationWindow {
     property color panel: "#121b26"
     property color panel2: "#182333"
     property color line: "#22344a"
-    property color textColor: "#d7effb"
+    property color textColor: "#8fd3ee"
     property color muted: "#93a7bf"
     property color accent: "#1fb6e6"
     property color accent2: "#5fd4ff"
@@ -168,7 +168,7 @@ ApplicationWindow {
                         id: menuBtn
                         radius: 8; color: menuArea.containsMouse ? "#13283a" : "#102030"
                         border.color: line; height: 34; width: 88
-                        Text { anchors.centerIn: parent; text: "Menu"; color: "#d7effb"; font.pixelSize: 12 }
+                        Text { anchors.centerIn: parent; text: "Menu"; color: "#8fd3ee"; font.pixelSize: 12 }
                         MouseArea {
                             id: menuArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: appMenu.open()
@@ -336,7 +336,7 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 placeholderText: "U... address"
                                 placeholderTextColor: "#6f7f92"
-                                color: "#d7effb"
+                                color: "#8fd3ee"
                                 selectionColor: "#1fb6e6"
                                 selectedTextColor: "#08111b"
                                 background: Rectangle { radius: 8; color: "#101a24"; border.color: sendAddress.activeFocus ? "#1fb6e6" : "#22344a" }
@@ -350,7 +350,7 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 placeholderText: "Optional label"
                                 placeholderTextColor: "#6f7f92"
-                                color: "#d7effb"
+                                color: "#8fd3ee"
                                 selectionColor: "#1fb6e6"
                                 selectedTextColor: "#08111b"
                                 background: Rectangle { radius: 8; color: "#101a24"; border.color: sendLabel.activeFocus ? "#1fb6e6" : "#22344a" }
@@ -364,7 +364,7 @@ ApplicationWindow {
                                 Layout.preferredWidth: 260
                                 placeholderText: "0.00"
                                 placeholderTextColor: "#6f7f92"
-                                color: "#d7effb"
+                                color: "#8fd3ee"
                                 selectionColor: "#1fb6e6"
                                 selectedTextColor: "#08111b"
                                 background: Rectangle { radius: 8; color: "#101a24"; border.color: sendAmount.activeFocus ? "#1fb6e6" : "#22344a" }
@@ -530,7 +530,7 @@ ApplicationWindow {
                                 placeholderText: "Passphrase"
                                 placeholderTextColor: "#6f7f92"
                                 echoMode: TextInput.Password
-                                color: "#d7effb"
+                                color: "#8fd3ee"
                                 selectionColor: "#1fb6e6"
                                 selectedTextColor: "#08111b"
                                 background: Rectangle { radius: 8; color: "#101a24"; border.color: passField.activeFocus ? "#1fb6e6" : "#22344a" }
@@ -564,7 +564,7 @@ ApplicationWindow {
         title: "About Unify Wallet"
         header: Label {
             text: aboutDialog.title
-            color: "#d7effb"
+            color: "#8fd3ee"
             font.pixelSize: 16
             font.bold: true
             padding: 16
@@ -597,7 +597,7 @@ ApplicationWindow {
             Text {
                 width: 400
                 wrapMode: Text.WordWrap
-                color: "#d7effb"
+                color: "#8fd3ee"
                 font.pixelSize: 13
                 text: "Modern Qt/QML interface for the Unify network.\n\nVersion: " + (client.version || "unknown") + "\n\nBack up your wallet regularly and keep the backup offline."
             }
@@ -609,7 +609,7 @@ ApplicationWindow {
         title: "Console / Info"
         header: Label {
             text: consoleDialog.title
-            color: "#d7effb"
+            color: "#8fd3ee"
             font.pixelSize: 16
             font.bold: true
             padding: 16
@@ -630,7 +630,7 @@ ApplicationWindow {
             Button {
                 text: "Close"
                 DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-                contentItem: Text { text: parent.text; color: "#d7effb"; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                contentItem: Text { text: parent.text; color: "#8fd3ee"; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                 background: Rectangle { radius: 8; color: "#182333"; border.color: "#22344a" }
             }
         }
@@ -638,11 +638,11 @@ ApplicationWindow {
             spacing: 10
             width: 520
             Text { text: "Wallet / network info"; color: "#1fb6e6"; font.pixelSize: 18; font.bold: true }
-            Text { text: "Connections: " + (client.connections || 0); color: "#d7effb"; font.pixelSize: 13 }
-            Text { text: "Blocks: " + (client.blocks || 0); color: "#d7effb"; font.pixelSize: 13 }
-            Text { text: "Version: " + (client.version || ""); color: "#d7effb"; font.pixelSize: 13 }
-            Text { text: "Balance: " + Number(wallet.balance || 0).toLocaleString(Qt.locale(), 'f', 8) + " UNIFY"; color: "#d7effb"; font.pixelSize: 13 }
-            Text { text: "Staking: " + (wallet.staking ? "active" : (wallet.locked ? "locked" : "inactive")); color: "#d7effb"; font.pixelSize: 13 }
+            Text { text: "Connections: " + (client.connections || 0); color: "#8fd3ee"; font.pixelSize: 13 }
+            Text { text: "Blocks: " + (client.blocks || 0); color: "#8fd3ee"; font.pixelSize: 13 }
+            Text { text: "Version: " + (client.version || ""); color: "#8fd3ee"; font.pixelSize: 13 }
+            Text { text: "Balance: " + Number(wallet.balance || 0).toLocaleString(Qt.locale(), 'f', 8) + " UNIFY"; color: "#8fd3ee"; font.pixelSize: 13 }
+            Text { text: "Staking: " + (wallet.staking ? "active" : (wallet.locked ? "locked" : "inactive")); color: "#8fd3ee"; font.pixelSize: 13 }
             Text { text: "Receive address: " + (wallet.receiveAddress || ""); color: "#93a7bf"; font.pixelSize: 12; wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
             Rectangle { Layout.fillWidth: true; height: 1; color: "#22344a" }
             Text { text: "Full RPC console can be wired next (same core RPC backend)."; color: "#93a7bf"; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
@@ -654,7 +654,7 @@ ApplicationWindow {
         title: "Backup wallet"
         header: Label {
             text: backupDialog.title
-            color: "#d7effb"
+            color: "#8fd3ee"
             font.pixelSize: 16
             font.bold: true
             padding: 16
@@ -673,14 +673,14 @@ ApplicationWindow {
         contentItem: ColumnLayout {
             spacing: 12
             width: 480
-            Text { text: "Save a backup copy of wallet.dat"; color: "#d7effb"; font.pixelSize: 14; font.bold: true }
+            Text { text: "Save a backup copy of wallet.dat"; color: "#8fd3ee"; font.pixelSize: 14; font.bold: true }
             Text { text: "Choose a path (local folder or mounted USB)."; color: "#93a7bf"; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
             TextField {
                 id: backupPath
                 Layout.fillWidth: true
                 placeholderText: "/home/zastil/wallet-backup.dat"
                 placeholderTextColor: "#6f7f92"
-                color: "#d7effb"
+                color: "#8fd3ee"
                 selectionColor: "#1fb6e6"
                 selectedTextColor: "#08111b"
                 background: Rectangle { radius: 8; color: "#101a24"; border.color: backupPath.activeFocus ? "#1fb6e6" : "#22344a" }
@@ -700,7 +700,7 @@ ApplicationWindow {
                     text: "Cancel"
                     padding: 10
                     background: Rectangle { radius: 8; color: "#182333"; border.color: "#22344a" }
-                    contentItem: Text { text: parent.text; color: "#d7effb"; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                    contentItem: Text { text: parent.text; color: "#8fd3ee"; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                     onClicked: backupDialog.close()
                 }
             }
