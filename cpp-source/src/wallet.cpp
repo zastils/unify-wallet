@@ -1389,7 +1389,7 @@ bool CWallet::CreateTransaction(const vector<pair<CScript, int64> >& vecSend,
         LOCK2(cs_main, cs_wallet);
         {
             nFeeRet = nTransactionFee;
-            loop
+            for (;;)
             {
                 wtxNew.vin.clear();
                 wtxNew.vout.clear();
@@ -2581,7 +2581,7 @@ bool CWallet::CreateTransaction(const CTxDestination &fromAddress, CScript scrip
         LOCK2(cs_main, cs_wallet);
         {
             nFeeRet = nTransactionFee;
-            loop
+            for (;;)
             {
                 wtxNew.vin.clear();
                 wtxNew.vout.clear();

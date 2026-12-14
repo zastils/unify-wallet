@@ -12,7 +12,7 @@
 #include <QLibraryInfo>
 #include <QThread>
 
-#include "bitcoingui.h" // for GUIUtil::blockingGUIThreadConnection + HelpMessageBox
+#include "guiutil.h"
 #include "clientmodel.h"
 #include "walletmodel.h"
 #include "optionsmodel.h"
@@ -31,29 +31,14 @@
 
 Q_DECLARE_METATYPE(bool*)
 
-static BitcoinGUI *guiref = 0; // used only by ThreadSafeMessageBox signature compat
 static SplashScreen *splashref = 0;
 
 static bool ThreadSafeMessageBox(const std::string& message, const std::string& caption, unsigned int style)
 {
-    if(guiref)
-    {
-        bool modal = (style & CClientUIInterface::MODAL);
-        bool ret = false;
-        QMetaObject::invokeMethod(guiref, "message",
-                                   modal ? GUIUtil::blockingGUIThreadConnection() : Qt::QueuedConnection,
-                                   Q_ARG(QString, QString::fromStdString(caption)),
-                                   Q_ARG(QString, QString::fromStdString(message)),
-                                   Q_ARG(unsigned int, style),
-                                   Q_ARG(bool*, &ret));
-        return ret;
-    }
-    else
-    {
-        printf("%s: %s\n", caption.c_str(), message.c_str());
-        fprintf(stderr, "%s: %s\n", caption.c_str(), message.c_str());
-        return false;
-    }
+    (void)style;
+    printf("%s: %s\n", caption.c_str(), message.c_str());
+    fprintf(stderr, "%s: %s\n", caption.c_str(), message.c_str());
+    return false;
 }
 
 static bool ThreadSafeAskFee(int64 nFeeRequired)
@@ -81,7 +66,7 @@ static std::string Translate(const char* psz)
 static void handleRunawayException(std::exception *e)
 {
     PrintExceptionContinue(e, "Runaway exception");
-    QMessageBox::critical(0, "Runaway exception", BitcoinGUI::tr("A fatal error occurred. Unify can no longer continue safely and will quit.") + QString("\n\n") + QString::fromStdString(strMiscWarning));
+    QMessageBox::critical(0, "Runaway exception", QObject::tr("A fatal error occurred. Unify can no longer continue safely and will quit.") + QString("\n\n") + QString::fromStdString(strMiscWarning));
     exit(1);
 }
 
@@ -149,8 +134,8 @@ int main(int argc, char *argv[])
 
     if (mapArgs.count("-?") || mapArgs.count("--help"))
     {
-        GUIUtil::HelpMessageBox help;
-        help.showOrPrint();
+        // HelpMessageBox lives in GUIUtil in the full widget build; keep simple here.
+        printf("Unify Qt (QML)\n");
         return 1;
     }
 
