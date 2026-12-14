@@ -613,43 +613,112 @@ ApplicationWindow {
         title: "Console / Info"
         header: Label {
             text: consoleDialog.title
-            color: "#8fd3ee"
+            color: "#d7effb"
             font.pixelSize: 16
             font.bold: true
             padding: 16
             background: Rectangle { color: "#121b26"; radius: 12 }
         }
-        palette.window: "#171d26"
-        palette.windowText: "#e8eef6"
-        palette.text: "#e8eef6"
-        palette.button: "#1b2430"
-        palette.buttonText: "#e8eef6"
-        palette.base: "#111821"
+        palette.window: "#121b26"
+        palette.windowText: "#d7effb"
+        palette.text: "#d7effb"
+        palette.button: "#182333"
+        palette.buttonText: "#d7effb"
+        palette.base: "#101a24"
         modal: true
         anchors.centerIn: parent
-        width: 560
+        width: 720
+        height: 560
         background: Rectangle { color: "#121b26"; border.color: "#22344a"; radius: 12 }
         footer: DialogButtonBox {
             background: Rectangle { color: "#121b26"; radius: 12 }
             Button {
                 text: "Close"
                 DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
-                contentItem: Text { text: parent.text; color: "#8fd3ee"; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                contentItem: Text { text: parent.text; color: "#d7effb"; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                 background: Rectangle { radius: 8; color: "#182333"; border.color: "#22344a" }
             }
         }
         contentItem: ColumnLayout {
             spacing: 10
-            width: 520
-            Text { text: "Wallet / network info"; color: "#1fb6e6"; font.pixelSize: 18; font.bold: true }
-            Text { text: "Connections: " + (client.connections || 0); color: "#8fd3ee"; font.pixelSize: 13 }
-            Text { text: "Blocks: " + (client.blocks || 0); color: "#8fd3ee"; font.pixelSize: 13 }
-            Text { text: "Version: " + (client.version || ""); color: "#8fd3ee"; font.pixelSize: 13 }
-            Text { text: "Balance: " + Number(wallet.balance || 0).toLocaleString(Qt.locale(), 'f', 8) + " UNIFY"; color: "#8fd3ee"; font.pixelSize: 13 }
-            Text { text: "Staking: " + (wallet.staking ? "active" : (wallet.locked ? "locked" : "inactive")); color: "#8fd3ee"; font.pixelSize: 13 }
-            Text { text: "Receive address: " + (wallet.receiveAddress || ""); color: "#93a7bf"; font.pixelSize: 12; wrapMode: Text.WrapAnywhere; Layout.fillWidth: true }
+            Text { text: "Wallet / network info"; color: "#1fb6e6"; font.pixelSize: 16; font.bold: true }
+            GridLayout {
+                columns: 4
+                columnSpacing: 14
+                rowSpacing: 4
+                Text { text: "Connections:"; color: "#93a7bf"; font.pixelSize: 12 }
+                Text { text: String(client.connections || 0); color: "#d7effb"; font.pixelSize: 12 }
+                Text { text: "Blocks:"; color: "#93a7bf"; font.pixelSize: 12 }
+                Text { text: String(client.blocks || 0); color: "#d7effb"; font.pixelSize: 12 }
+                Text { text: "Version:"; color: "#93a7bf"; font.pixelSize: 12 }
+                Text { text: client.version || ""; color: "#d7effb"; font.pixelSize: 12 }
+                Text { text: "Staking:"; color: "#93a7bf"; font.pixelSize: 12 }
+                Text { text: wallet.staking ? "active" : (wallet.locked ? "locked" : "inactive"); color: "#d7effb"; font.pixelSize: 12 }
+            }
+
             Rectangle { Layout.fillWidth: true; height: 1; color: "#22344a" }
-            Text { text: "Full RPC console can be wired next (same core RPC backend)."; color: "#93a7bf"; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+            Text { text: "RPC console"; color: "#1fb6e6"; font.pixelSize: 14; font.bold: true }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                color: "#0c141d"
+                border.color: "#22344a"
+                radius: 8
+                ScrollView {
+                    id: consoleScroll
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    clip: true
+                    TextArea {
+                        id: consoleOutput
+                        readOnly: true
+                        wrapMode: TextEdit.WrapAnywhere
+                        selectByMouse: true
+                        color: "#bfe6f7"
+                        selectionColor: "#1fb6e6"
+                        selectedTextColor: "#06131a"
+                        font.family: "monospace"
+                        font.pixelSize: 12
+                        background: null
+                        text: "Welcome to the Unify RPC console.\nType 'help' for a list of commands.\n"
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                TextField {
+                    id: rpcInput
+                    Layout.fillWidth: true
+                    placeholderText: "Enter RPC command (e.g. getinfo, getstakinginfo, getwalletinfo)"
+                    placeholderTextColor: "#6f7f92"
+                    color: "#eaf4ff"
+                    selectionColor: "#1fb6e6"
+                    selectedTextColor: "#06131a"
+                    background: Rectangle { radius: 8; color: "#101a24"; border.color: rpcInput.activeFocus ? "#1fb6e6" : "#22344a" }
+                    padding: 10
+                    selectByMouse: true
+                    font.family: "monospace"
+                    onAccepted: {
+                        var cmd = rpcInput.text.trim()
+                        if (cmd.length === 0) return
+                        var result = wallet.executeRpc(cmd)
+                        consoleOutput.text += "\n> " + cmd + "\n" + (result && result.length > 0 ? result : "(no result)") + "\n"
+                        rpcInput.text = ""
+                        consoleOutput.cursorPosition = consoleOutput.length
+                        consoleScroll.ScrollBar.vertical.position = 1.0 - consoleScroll.ScrollBar.vertical.size
+                    }
+                }
+                Button {
+                    text: "Run"
+                    padding: 10
+                    background: Rectangle { radius: 8; color: parent.down ? "#1796bf" : "#1fb6e6" }
+                    contentItem: Text { text: parent.text; color: "#06131a"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                    onClicked: rpcInput.accepted()
+                }
+            }
         }
     }
 

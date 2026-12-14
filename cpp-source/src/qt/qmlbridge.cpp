@@ -9,6 +9,7 @@
 #include "init.h" // pwalletMain
 #include "wallet.h"
 #include "util.h"
+#include "bitcoinrpc.h"
 
 #include <QClipboard>
 #include <QGuiApplication>
@@ -40,7 +41,7 @@ void QmlWalletBridge::refresh()
         if (am) {
             int rows = am->rowCount(QModelIndex());
             for (int i = rows - 1; i >= 0; --i) {
-                QModelIndex idx = am->index(i, 1);
+                QModelIndex idx = am->index(i, AddressTableModel::Address, QModelIndex());
                 QString type = am->data(idx, AddressTableModel::TypeRole).toString();
                 if (type == AddressTableModel::Receive) {
                     m_receiveAddress = am->data(idx, Qt::UserRole + 2).toString();
@@ -161,12 +162,71 @@ QString QmlWalletBridge::backupWallet(const QString &path)
 
 QString QmlWalletBridge::aboutText() const
 {
-    return QString("Unify Wallet
+    return QString("Unify Wallet\n\nA modern Qt/QML interface for the Unify network.\n\nUse 'Backup wallet' to save an encrypted copy of wallet.dat.\nKeep backups offline and protect your passphrase.");
+}
 
-A modern Qt/QML interface for the Unify network.
+static bool parseRpcCommandLine(std::vector<std::string> &args, const std::string &strCommand)
+{
+    enum CmdParseState { STATE_EATING_SPACES, STATE_ARGUMENT, STATE_SINGLEQUOTED, STATE_DOUBLEQUOTED, STATE_ESCAPE_OUTER, STATE_ESCAPE_DOUBLEQUOTED } state = STATE_EATING_SPACES;
+    std::string curarg;
+    for (char ch : strCommand) {
+        switch(state) {
+        case STATE_ARGUMENT:
+        case STATE_EATING_SPACES:
+            switch(ch) {
+            case '"': state = STATE_DOUBLEQUOTED; break;
+            case '\'': state = STATE_SINGLEQUOTED; break;
+            case '\\': state = STATE_ESCAPE_OUTER; break;
+            case ' ': case '\n': case '\t':
+                if(state == STATE_ARGUMENT) { args.push_back(curarg); curarg.clear(); }
+                state = STATE_EATING_SPACES; break;
+            default: curarg += ch; state = STATE_ARGUMENT;
+            }
+            break;
+        case STATE_SINGLEQUOTED:
+            switch(ch) { case '\'': state = STATE_ARGUMENT; break; default: curarg += ch; } break;
+        case STATE_DOUBLEQUOTED:
+            switch(ch) { case '"': state = STATE_ARGUMENT; break; case '\\': state = STATE_ESCAPE_DOUBLEQUOTED; break; default: curarg += ch; } break;
+        case STATE_ESCAPE_OUTER:
+            curarg += ch; state = STATE_ARGUMENT; break;
+        case STATE_ESCAPE_DOUBLEQUOTED:
+            if(ch != '"' && ch != '\\') curarg += '\\';
+            curarg += ch; state = STATE_DOUBLEQUOTED; break;
+        }
+    }
+    switch(state) {
+    case STATE_EATING_SPACES: return true;
+    case STATE_ARGUMENT: args.push_back(curarg); return true;
+    default: return false;
+    }
+}
 
-Use 'Backup wallet' to save an encrypted copy of wallet.dat.
-Keep backups offline and protect your passphrase.");
+QString QmlWalletBridge::executeRpc(const QString &command)
+{
+    std::vector<std::string> args;
+    if(!parseRpcCommandLine(args, command.toStdString()))
+        return QString("Parse error: unbalanced ' or \"");
+    if(args.empty()) return QString();
+    try {
+        std::string strPrint;
+        json_spirit::Value result = tableRPC.execute(
+            args[0],
+            RPCConvertValues(args[0], std::vector<std::string>(args.begin() + 1, args.end())));
+        if (result.type() == json_spirit::null_type) strPrint = "";
+        else if (result.type() == json_spirit::str_type) strPrint = result.get_str();
+        else strPrint = json_spirit::write_string(result, true);
+        return QString::fromStdString(strPrint);
+    } catch (json_spirit::Object& objError) {
+        try {
+            int code = json_spirit::find_value(objError, "code").get_int();
+            std::string message = json_spirit::find_value(objError, "message").get_str();
+            return QString::fromStdString(message) + " (code " + QString::number(code) + ")";
+        } catch(std::runtime_error &) {
+            return QString::fromStdString(json_spirit::write_string(json_spirit::Value(objError), false));
+        }
+    } catch (std::exception& e) {
+        return QString("Error: ") + QString::fromStdString(e.what());
+    }
 }
 
 void QmlClientBridge::setClientModel(ClientModel *m)
@@ -189,4 +249,11 @@ ReceiveAddressFilterProxy::ReceiveAddressFilterProxy(QObject *parent)
 {
     setFilterRole(AddressTableModel::TypeRole);
     setFilterFixedString(AddressTableModel::Receive);
+}
+
+bool ReceiveAddressFilterProxy::filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const
+{
+    QModelIndex index = sourceModel()->index(sourceRow, 0, sourceParent);
+    QString type = index.data(AddressTableModel::TypeRole).toString();
+    return type == AddressTableModel::Receive;
 }

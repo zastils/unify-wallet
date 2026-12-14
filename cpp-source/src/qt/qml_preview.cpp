@@ -29,6 +29,11 @@ public:
     Q_INVOKABLE QString copyReceiveAddress() { m_status = "Address copied (preview)."; emit statusMessageChanged(); return receiveAddress(); }
     Q_INVOKABLE QString backupWallet(const QString &) { m_status = "Backup is disabled in preview."; emit statusMessageChanged(); return m_status; }
     Q_INVOKABLE QString aboutText() const { return QStringLiteral("Unify Wallet preview"); }
+    Q_INVOKABLE QString executeRpc(const QString &command) {
+        if (command == "getinfo") return QStringLiteral("{\n  \"version\": 1030005,\n  \"balance\": 27373.49,\n  \"blocks\": 1164600,\n  \"connections\": 8\n}");
+        if (command == "help") return QStringLiteral("getinfo\ngetstakinginfo\ngetwalletinfo\ngetblockcount\nhelp");
+        return QStringLiteral("RPC not available in preview (command: ") + command + ")";
+    }
 signals:
     void statusMessageChanged();
 private:

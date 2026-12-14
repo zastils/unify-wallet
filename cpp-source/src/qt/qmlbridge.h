@@ -37,6 +37,7 @@ public:
     Q_INVOKABLE QString copyReceiveAddress();
     Q_INVOKABLE QString backupWallet(const QString &path);
     Q_INVOKABLE QString aboutText() const;
+    Q_INVOKABLE QString executeRpc(const QString &command);
 
 signals:
     void changed();
