@@ -3,6 +3,7 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #include "transactiontablemodel.h"
+#include <QHash>
 
 #include "guiutil.h"
 #include "transactionrecord.h"
@@ -496,6 +497,25 @@ QString TransactionTableModel::formatTooltip(const TransactionRecord *rec) const
     return tooltip;
 }
 
+
+#if QT_VERSION >= 0x050000
+QHash<int, QByteArray> TransactionTableModel::roleNames() const
+{
+    QHash<int, QByteArray> roles;
+    roles[TypeRole] = "type";
+    roles[DateRole] = "date";
+    roles[LongDescriptionRole] = "longDescription";
+    roles[AddressRole] = "address";
+    roles[LabelRole] = "label";
+    roles[AmountRole] = "amount";
+    roles[TxIDRole] = "txid";
+    roles[ConfirmedRole] = "confirmed";
+    roles[FormattedAmountRole] = "formattedAmount";
+    roles[Qt::DisplayRole] = "display";
+    roles[Qt::DecorationRole] = "decoration";
+    return roles;
+}
+#endif
 QVariant TransactionTableModel::data(const QModelIndex &index, int role) const
 {
     if(!index.isValid())

@@ -3,9 +3,11 @@
 
 #include <QObject>
 #include <QString>
+#include <QSortFilterProxyModel>
 
 class ClientModel;
 class WalletModel;
+class OptionsModel;
 
 class QmlWalletBridge : public QObject
 {
@@ -14,6 +16,9 @@ class QmlWalletBridge : public QObject
     Q_PROPERTY(double stake READ stake NOTIFY changed)
     Q_PROPERTY(double unconfirmed READ unconfirmed NOTIFY changed)
     Q_PROPERTY(bool staking READ staking NOTIFY changed)
+    Q_PROPERTY(bool locked READ locked NOTIFY changed)
+    Q_PROPERTY(QString receiveAddress READ receiveAddress NOTIFY changed)
+    Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
 public:
     explicit QmlWalletBridge(QObject *parent = nullptr) : QObject(parent) {}
     void setWalletModel(WalletModel *m);
@@ -21,13 +26,28 @@ public:
     double stake() const;
     double unconfirmed() const;
     bool staking() const { return m_staking; }
+    bool locked() const { return m_locked; }
+    QString receiveAddress() const { return m_receiveAddress; }
+    QString statusMessage() const { return m_statusMessage; }
+
+    Q_INVOKABLE QString newAddress(const QString &label);
+    Q_INVOKABLE QString sendToAddress(const QString &address, const QString &amount, const QString &label);
+    Q_INVOKABLE bool unlock(const QString &passphrase, bool forStakingOnly);
+    Q_INVOKABLE void lock();
+    Q_INVOKABLE QString copyReceiveAddress();
+
 signals:
     void changed();
+    void statusMessageChanged();
 public slots:
     void refresh();
 private:
+    void setStatus(const QString &s);
     WalletModel *walletModel = nullptr;
     bool m_staking = false;
+    bool m_locked = true;
+    QString m_receiveAddress;
+    QString m_statusMessage;
 };
 
 class QmlClientBridge : public QObject
@@ -36,12 +56,14 @@ class QmlClientBridge : public QObject
     Q_PROPERTY(int connections READ connections NOTIFY changed)
     Q_PROPERTY(int blocks READ blocks NOTIFY changed)
     Q_PROPERTY(QString version READ version NOTIFY changed)
+    Q_PROPERTY(bool syncing READ syncing NOTIFY changed)
 public:
     explicit QmlClientBridge(QObject *parent = nullptr) : QObject(parent) {}
     void setClientModel(ClientModel *m);
     int connections() const { return m_connections; }
     int blocks() const { return m_blocks; }
     QString version() const { return m_version; }
+    bool syncing() const { return m_syncing; }
 signals:
     void changed();
 public slots:
@@ -51,7 +73,18 @@ private:
     ClientModel *clientModel = nullptr;
     int m_connections = 0;
     int m_blocks = 0;
+    bool m_syncing = false;
     QString m_version;
+};
+
+// Shows only receiving addresses from AddressTableModel
+class ReceiveAddressFilterProxy : public QSortFilterProxyModel
+{
+    Q_OBJECT
+public:
+    explicit ReceiveAddressFilterProxy(QObject *parent = nullptr);
+protected:
+    bool filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const override;
 };
 
 #endif

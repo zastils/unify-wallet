@@ -60,6 +60,9 @@ public:
     QVariant data(const QModelIndex &index, int role) const;
     QVariant headerData(int section, Qt::Orientation orientation, int role) const;
     QModelIndex index(int row, int column, const QModelIndex & parent = QModelIndex()) const;
+#if QT_VERSION >= 0x050000
+    QHash<int, QByteArray> roleNames() const override;
+#endif
 
 private:
     CWallet* wallet;

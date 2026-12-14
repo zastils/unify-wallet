@@ -12,6 +12,7 @@
 #include "base58.h"
 
 #include <QFont>
+#include <QHash>
 
 const QString AddressTableModel::Send = "S";
 const QString AddressTableModel::Receive = "R";
@@ -168,6 +169,18 @@ int AddressTableModel::columnCount(const QModelIndex &parent) const
     return columns.length();
 }
 
+
+#if QT_VERSION >= 0x050000
+QHash<int, QByteArray> AddressTableModel::roleNames() const
+{
+    QHash<int, QByteArray> roles;
+    roles[Qt::DisplayRole] = "display";
+    roles[TypeRole] = "type";
+    roles[Qt::UserRole + 1] = "label";
+    roles[Qt::UserRole + 2] = "address";
+    return roles;
+}
+#endif
 QVariant AddressTableModel::data(const QModelIndex &index, int role) const
 {
     if(!index.isValid())
@@ -211,6 +224,12 @@ QVariant AddressTableModel::data(const QModelIndex &index, int role) const
             return Receive;
         default: break;
         }
+    }
+    else if (role == Qt::UserRole + 1) {
+        return rec->label;
+    }
+    else if (role == Qt::UserRole + 2) {
+        return rec->address;
     }
     return QVariant();
 }

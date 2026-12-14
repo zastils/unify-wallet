@@ -55,6 +55,9 @@ public:
     QModelIndex index(int row, int column, const QModelIndex &parent) const;
     bool removeRows(int row, int count, const QModelIndex &parent = QModelIndex());
     Qt::ItemFlags flags(const QModelIndex &index) const;
+#if QT_VERSION >= 0x050000
+    QHash<int, QByteArray> roleNames() const override;
+#endif
     /*@}*/
 
     /* Add an address to the model.

@@ -22,8 +22,13 @@ ApplicationWindow {
     property color accent: "#4ea1ff"
     property color good: "#53d18f"
     property color warn: "#f0c36a"
+    property color danger: "#ff8d8d"
 
     function fmtAmount(v) {
+        if (v === undefined || v === null) return "0.00"
+        return Number(v).toLocaleString(Qt.locale(), 'f', 8).replace(/\.?0+$/,"").replace(/$/, function(m){ return m.indexOf('.')>=0 ? '' : '.00'; })
+    }
+    function fmt2(v) {
         if (v === undefined || v === null) return "0.00"
         return Number(v).toLocaleString(Qt.locale(), 'f', 2)
     }
@@ -95,15 +100,16 @@ ApplicationWindow {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    height: 84
+                    height: 96
                     radius: 12
                     color: panel
                     border.color: line
                     Column {
                         anchors.centerIn: parent
                         spacing: 6
-                        Text { text: wallet.staking ? "Staking active" : "Staking off"; color: wallet.staking ? good : warn; font.pixelSize: 13; font.bold: true }
-                        Text { text: (client.connections || 0) + " connections"; color: muted; font.pixelSize: 12 }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: wallet.staking ? "Staking active" : (wallet.locked ? "Wallet locked" : "Staking off"); color: wallet.staking ? good : warn; font.pixelSize: 13; font.bold: true }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: (client.connections || 0) + " connections"; color: muted; font.pixelSize: 12 }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: (client.blocks || 0) > 0 ? "Block " + client.blocks : "Syncing..."; color: muted; font.pixelSize: 11 }
                     }
                 }
             }
@@ -141,7 +147,21 @@ ApplicationWindow {
                 }
             }
 
-            // Page stack
+            // Status banner
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: wallet.statusMessage && wallet.statusMessage.length > 0 ? 38 : 0
+                visible: wallet.statusMessage && wallet.statusMessage.length > 0
+                color: "#162130"
+                border.color: "#29415f"
+                Text {
+                    anchors.centerIn: parent
+                    text: wallet.statusMessage || ""
+                    color: accent
+                    font.pixelSize: 12
+                }
+            }
+
             StackLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -156,9 +176,9 @@ ApplicationWindow {
                         spacing: 18
                         Repeater {
                             model: [
-                                {name: "Available balance", value: fmtAmount(wallet.balance), unit: "UNIFY", color: text},
-                                {name: "Stake", value: fmtAmount(wallet.stake), unit: "UNIFY", color: accent},
-                                {name: "Unconfirmed", value: fmtAmount(wallet.unconfirmed), unit: "UNIFY", color: warn}
+                                {name: "Available balance", value: fmt2(wallet.balance), unit: "UNIFY", color: text},
+                                {name: "Stake", value: fmt2(wallet.stake), unit: "UNIFY", color: accent},
+                                {name: "Unconfirmed", value: fmt2(wallet.unconfirmed), unit: "UNIFY", color: warn}
                             ]
                             delegate: Rectangle {
                                 Layout.fillWidth: true
@@ -205,13 +225,18 @@ ApplicationWindow {
                                     color: panel2
                                     RowLayout {
                                         anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14
-                                        Text { text: model.display || model.date || "Transaction"; color: text; font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight }
-                                        Text { text: model.amount || ""; color: (String(model.amount||"").indexOf("-") === 0) ? "#ff8d8d" : good; font.pixelSize: 13; font.bold: true }
+                                        Column {
+                                            Layout.fillWidth: true
+                                            spacing: 3
+                                            Text { text: (model.label && String(model.label).length > 0) ? model.label : (model.address || "Transaction"); color: text; font.pixelSize: 13; elide: Text.ElideRight; width: parent.width }
+                                            Text { text: model.date ? Qt.formatDateTime(model.date, "yyyy-MM-dd hh:mm") : ""; color: muted; font.pixelSize: 11 }
+                                        }
+                                        Text { text: model.formattedAmount || ""; color: (String(model.formattedAmount||"").indexOf("-") >= 0) ? danger : good; font.pixelSize: 13; font.bold: true }
                                     }
                                 }
                                 Text {
                                     anchors.centerIn: parent
-                                    visible: parent.count === 0
+                                    visible: !parent.model || (parent.count !== undefined && parent.count === 0)
                                     text: "No transactions yet"
                                     color: muted; font.pixelSize: 14
                                 }
@@ -220,36 +245,224 @@ ApplicationWindow {
                     }
                 }
 
-                // Send (placeholder wired later)
-                Rectangle { radius: 16; color: panel; border.color: line
-                    Column { anchors.centerIn: parent; spacing: 10
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Send"; color: text; font.pixelSize: 28; font.bold: true }
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Send form will be wired to WalletModel.sendCoins()."; color: muted; font.pixelSize: 14 }
+                // Send
+                Rectangle {
+                    radius: 16; color: panel; border.color: line
+                    ColumnLayout {
+                        anchors.fill: parent; anchors.margins: 28; spacing: 16
+                        Text { text: "Send UNIFY"; color: text; font.pixelSize: 22; font.bold: true }
+                        Text { text: "Send coins to a Unify address. Wallet must be unlocked."; color: muted; font.pixelSize: 13; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+
+                        GridLayout {
+                            Layout.fillWidth: true
+                            columns: 2
+                            columnSpacing: 16
+                            rowSpacing: 14
+
+                            Text { text: "Pay to"; color: muted; font.pixelSize: 13 }
+                            TextField {
+                                id: sendAddress
+                                Layout.fillWidth: true
+                                placeholderText: "U... address"
+                                color: text
+                                background: Rectangle { radius: 8; color: "#111821"; border.color: sendAddress.activeFocus ? accent : line }
+                                padding: 10
+                                selectByMouse: true
+                            }
+
+                            Text { text: "Label"; color: muted; font.pixelSize: 13 }
+                            TextField {
+                                id: sendLabel
+                                Layout.fillWidth: true
+                                placeholderText: "Optional label"
+                                color: text
+                                background: Rectangle { radius: 8; color: "#111821"; border.color: sendLabel.activeFocus ? accent : line }
+                                padding: 10
+                                selectByMouse: true
+                            }
+
+                            Text { text: "Amount"; color: muted; font.pixelSize: 13 }
+                            TextField {
+                                id: sendAmount
+                                Layout.preferredWidth: 260
+                                placeholderText: "0.00"
+                                color: text
+                                background: Rectangle { radius: 8; color: "#111821"; border.color: sendAmount.activeFocus ? accent : line }
+                                padding: 10
+                                selectByMouse: true
+                                validator: DoubleValidator { bottom: 0; decimals: 8 }
+                            }
+                        }
+
+                        RowLayout {
+                            spacing: 12
+                            Button {
+                                text: "Send"
+                                padding: 10
+                                background: Rectangle { radius: 8; color: parent.down ? "#2f6fb0" : accent }
+                                contentItem: Text { text: parent.text; color: "#08111b"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                onClicked: {
+                                    var res = wallet.sendToAddress(sendAddress.text.trim(), sendAmount.text.trim(), sendLabel.text)
+                                    if (String(res).indexOf("sent") >= 0 || String(res).indexOf("Sent") >= 0) {
+                                        sendAddress.text = ""; sendAmount.text = ""; sendLabel.text = ""
+                                    }
+                                }
+                            }
+                            Button {
+                                text: "Clear"
+                                padding: 10
+                                background: Rectangle { radius: 8; color: parent.down ? "#263141" : "#1b2430"; border.color: line }
+                                contentItem: Text { text: parent.text; color: text; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                onClicked: { sendAddress.text = ""; sendAmount.text = ""; sendLabel.text = "" }
+                            }
+                        }
+                        Item { Layout.fillHeight: true }
                     }
                 }
+
                 // Receive
-                Rectangle { radius: 16; color: panel; border.color: line
-                    Column { anchors.centerIn: parent; spacing: 10
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Receive"; color: text; font.pixelSize: 28; font.bold: true }
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Address list will be wired to AddressTableModel."; color: muted; font.pixelSize: 14 }
+                Rectangle {
+                    radius: 16; color: panel; border.color: line
+                    ColumnLayout {
+                        anchors.fill: parent; anchors.margins: 28; spacing: 16
+                        Text { text: "Receive UNIFY"; color: text; font.pixelSize: 22; font.bold: true }
+                        Text { text: "Share a receiving address. Generate a new one for each payment if you want better privacy."; color: muted; font.pixelSize: 13; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 72
+                            radius: 12
+                            color: "#111821"
+                            border.color: line
+                            RowLayout {
+                                anchors.fill: parent; anchors.margins: 14; spacing: 12
+                                Column { Layout.fillWidth: true; spacing: 4
+                                    Text { text: "Current receive address"; color: muted; font.pixelSize: 11 }
+                                    Text { text: wallet.receiveAddress || "No address yet — generate one"; color: text; font.pixelSize: 15; font.family: "monospace"; elide: Text.ElideMiddle; Layout.fillWidth: true }
+                                }
+                                Button {
+                                    text: "Copy"
+                                    padding: 10
+                                    background: Rectangle { radius: 8; color: parent.down ? "#263141" : "#1b2430"; border.color: line }
+                                    contentItem: Text { text: parent.text; color: text; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                    onClicked: wallet.copyReceiveAddress()
+                                }
+                                Button {
+                                    text: "New address"
+                                    padding: 10
+                                    background: Rectangle { radius: 8; color: parent.down ? "#2f6fb0" : accent }
+                                    contentItem: Text { text: parent.text; color: "#08111b"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                    onClicked: wallet.newAddress("Receive")
+                                }
+                            }
+                        }
+
+                        Text { text: "Your addresses"; color: muted; font.pixelSize: 13 }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            radius: 10
+                            color: "#111821"
+                            border.color: line
+                            ListView {
+                                anchors.fill: parent; anchors.margins: 8
+                                clip: true
+                                model: typeof addresses !== "undefined" ? addresses : null
+                                spacing: 4
+                                delegate: Rectangle {
+                                    width: ListView.view.width
+                                    height: 44
+                                    radius: 8
+                                    color: "transparent"
+                                    RowLayout {
+                                        anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
+                                        Text { text: (model.label && String(model.label).length > 0) ? model.label : "(no label)"; color: muted; font.pixelSize: 12; Layout.preferredWidth: 180; elide: Text.ElideRight }
+                                        Text { text: model.address || ""; color: text; font.pixelSize: 12; font.family: "monospace"; Layout.fillWidth: true; elide: Text.ElideMiddle }
+                                    }
+                                    MouseArea { anchors.fill: parent; onClicked: { sendAddress.text = model.address || ""; currentPage = 1 } }
+                                }
+                                Text { anchors.centerIn: parent; visible: !parent.model || parent.count === 0; text: "No receive addresses found"; color: muted; font.pixelSize: 13 }
+                            }
+                        }
                     }
                 }
+
                 // Transactions
-                Rectangle { radius: 16; color: panel; border.color: line
-                    Column { anchors.centerIn: parent; spacing: 10
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Transactions"; color: text; font.pixelSize: 28; font.bold: true }
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Full history will be wired to TransactionTableModel."; color: muted; font.pixelSize: 14 }
+                Rectangle {
+                    radius: 16; color: panel; border.color: line
+                    ColumnLayout {
+                        anchors.fill: parent; anchors.margins: 22; spacing: 12
+                        Text { text: "Transactions"; color: text; font.pixelSize: 22; font.bold: true }
+                        Rectangle { Layout.fillWidth: true; height: 1; color: line }
+                        ListView {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            clip: true
+                            model: transactions
+                            spacing: 6
+                            delegate: Rectangle {
+                                width: ListView.view.width
+                                height: 60
+                                radius: 10
+                                color: panel2
+                                RowLayout {
+                                    anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14
+                                    Column { Layout.fillWidth: true; spacing: 3
+                                        Text { text: (model.label && String(model.label).length > 0) ? model.label : (model.address || "Transaction"); color: text; font.pixelSize: 13; elide: Text.ElideRight; width: parent.width }
+                                        Text { text: (model.date ? Qt.formatDateTime(model.date, "yyyy-MM-dd hh:mm") : "") + (model.address ? "  •  " + model.address : ""); color: muted; font.pixelSize: 11; elide: Text.ElideMiddle; width: parent.width }
+                                    }
+                                    Text { text: model.formattedAmount || ""; color: (String(model.formattedAmount||"").indexOf("-") >= 0) ? danger : good; font.pixelSize: 14; font.bold: true }
+                                }
+                            }
+                            Text { anchors.centerIn: parent; visible: !parent.model || (parent.count !== undefined && parent.count === 0); text: "No transactions yet"; color: muted; font.pixelSize: 14 }
+                        }
                     }
                 }
+
                 // Network
-                Rectangle { radius: 16; color: panel; border.color: line
-                    ColumnLayout { anchors.fill: parent; anchors.margins: 24; spacing: 14
+                Rectangle {
+                    radius: 16; color: panel; border.color: line
+                    ColumnLayout {
+                        anchors.fill: parent; anchors.margins: 28; spacing: 14
                         Text { text: "Network"; color: text; font.pixelSize: 22; font.bold: true }
                         Rectangle { Layout.fillWidth: true; height: 1; color: line }
-                        GridLayout { columns: 2; columnSpacing: 24; rowSpacing: 10
+                        GridLayout {
+                            columns: 2; columnSpacing: 24; rowSpacing: 12
                             Text { text: "Connections"; color: muted; font.pixelSize: 14 } ; Text { text: String(client.connections || 0); color: text; font.pixelSize: 14; font.bold: true }
                             Text { text: "Blocks"; color: muted; font.pixelSize: 14 } ; Text { text: String(client.blocks || 0); color: text; font.pixelSize: 14; font.bold: true }
                             Text { text: "Version"; color: muted; font.pixelSize: 14 } ; Text { text: client.version || ""; color: text; font.pixelSize: 14; font.bold: true }
+                            Text { text: "Staking"; color: muted; font.pixelSize: 14 } ; Text { text: wallet.staking ? "Active" : (wallet.locked ? "Locked" : "Inactive"); color: wallet.staking ? good : warn; font.pixelSize: 14; font.bold: true }
+                            Text { text: "Balance"; color: muted; font.pixelSize: 14 } ; Text { text: fmt2(wallet.balance) + " UNIFY"; color: text; font.pixelSize: 14; font.bold: true }
+                        }
+
+                        Rectangle { Layout.fillWidth: true; height: 1; color: line }
+                        Text { text: "Wallet lock"; color: text; font.pixelSize: 16; font.bold: true }
+                        RowLayout {
+                            spacing: 10
+                            TextField {
+                                id: passField
+                                Layout.preferredWidth: 320
+                                placeholderText: "Passphrase"
+                                echoMode: TextInput.Password
+                                color: text
+                                background: Rectangle { radius: 8; color: "#111821"; border.color: passField.activeFocus ? accent : line }
+                                padding: 10
+                                selectByMouse: true
+                            }
+                            Button {
+                                text: "Unlock for staking"
+                                padding: 10
+                                background: Rectangle { radius: 8; color: parent.down ? "#2f6fb0" : accent }
+                                contentItem: Text { text: parent.text; color: "#08111b"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                onClicked: { wallet.unlock(passField.text, true); passField.text = "" }
+                            }
+                            Button {
+                                text: "Lock"
+                                padding: 10
+                                background: Rectangle { radius: 8; color: parent.down ? "#263141" : "#1b2430"; border.color: line }
+                                contentItem: Text { text: parent.text; color: text; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                onClicked: wallet.lock()
+                            }
                         }
                         Item { Layout.fillHeight: true }
                     }
