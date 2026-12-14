@@ -71,7 +71,7 @@ ApplicationWindow {
                     spacing: 12
                     Image {
                         source: "unify.png"
-                        width: 30; height: 30
+                        width: 22; height: 22
                         fillMode: Image.PreserveAspectFit
                         smooth: true
                         mipmap: true
