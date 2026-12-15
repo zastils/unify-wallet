@@ -612,10 +612,10 @@ void BitcoinGUI::setNumBlocks(int count, int nTotalBlocks)
 
         walletFrame->showOutOfSyncWarning(false);
 
-        progressBarLabel->setText(tr("Synced") + QString(" - Block %1").arg(count));
+        progressBarLabel->setText(tr("Synced - Block %1").arg(count));
         progressBarLabel->setVisible(true);
         progressBar->setVisible(false);
-        labelBlocksText->setText(QString("Synced - Block %1").arg(count));
+        labelBlocksText->setText("");
     }
     else
     {
@@ -642,7 +642,7 @@ void BitcoinGUI::setNumBlocks(int count, int nTotalBlocks)
         progressBar->setMaximum(1000000000);
         progressBar->setValue(clientModel->getVerificationProgress() * 1000000000.0 + 0.5);
         progressBar->setVisible(true);
-        labelBlocksText->setText(tr("Syncing %1% - Block %2/%3").arg(QString::number(pct, 'f', 2)).arg(count).arg(nTotalBlocks));
+        labelBlocksText->setText("");
 
         tooltip = tr("Catching up...") + QString("<br>") + tooltip;
         labelBlocksIcon->setMovie(syncIconMovie);
