@@ -110,7 +110,7 @@ BitcoinGUI::BitcoinGUI(QWidget *parent) :
 
     // Create status bar
     statusBar();
-    statusBar()->setStyleSheet("QStatusBar { font-size: 12px; min-height: 28px; padding: 2px; } QStatusBar::item { border: 0px; }");
+    statusBar()->setStyleSheet("QStatusBar { font-size: 13px; min-height: 32px; padding: 3px; } QStatusBar::item { border: 0px; }");
 
     // Status bar notification icons
     QFrame *frameBlocks = new QFrame();
@@ -127,8 +127,8 @@ BitcoinGUI::BitcoinGUI(QWidget *parent) :
     labelConnectionsText = new QLabel();
     labelBlocksIcon = new QLabel();
     labelBlocksText = new QLabel();
-    labelConnectionsText->setStyleSheet("QLabel { font-size: 12px; padding-right: 8px; }");
-    labelBlocksText->setStyleSheet("QLabel { font-size: 12px; padding-right: 4px; }");
+    labelConnectionsText->setStyleSheet("QLabel { font-size: 13px; font-weight: bold; padding-right: 10px; }");
+    labelBlocksText->setStyleSheet("QLabel { font-size: 13px; font-weight: bold; padding-right: 4px; }");
     frameBlocksLayout->addStretch();
     frameBlocksLayout->addWidget(labelEncryptionIcon);
     frameBlocksLayout->addStretch();
@@ -152,12 +152,12 @@ BitcoinGUI::BitcoinGUI(QWidget *parent) :
     // Progress bar and label for blocks download
     progressBarLabel = new QLabel();
     progressBarLabel->setVisible(false);
-    progressBarLabel->setStyleSheet("QLabel { font-size: 12px; font-weight: bold; padding-left: 4px; padding-right: 6px; }");
+    progressBarLabel->setStyleSheet("QLabel { font-size: 13px; font-weight: bold; padding-left: 6px; padding-right: 8px; }");
     progressBar = new QProgressBar();
     progressBar->setAlignment(Qt::AlignCenter);
     progressBar->setVisible(false);
-    progressBar->setMinimumWidth(220);
-    progressBar->setMaximumHeight(18);
+    progressBar->setMinimumWidth(280);
+    progressBar->setMaximumHeight(20);
 
     // Override style sheet for progress bar for styles that have a segmented progress bar,
     // as they make the text unreadable (workaround for issue #1071)
@@ -563,7 +563,7 @@ void BitcoinGUI::setNumConnections(int count)
     }
     labelConnectionsIcon->setPixmap(QIcon(icon).pixmap(STATUSBAR_ICONSIZE,STATUSBAR_ICONSIZE));
     labelConnectionsIcon->setToolTip(tr("%n active connection(s) to Unify network", "", count));
-    labelConnectionsText->setText(tr("%n connection(s)", "", count));
+    labelConnectionsText->setText(tr("Network: %n connection(s)", "", count));
 }
 
 void BitcoinGUI::setNumBlocks(int count, int nTotalBlocks)
@@ -612,10 +612,10 @@ void BitcoinGUI::setNumBlocks(int count, int nTotalBlocks)
 
         walletFrame->showOutOfSyncWarning(false);
 
-        progressBarLabel->setText(tr("Up to date") + QString(" - Block %1").arg(count));
+        progressBarLabel->setText(tr("Synced") + QString(" - Block %1").arg(count));
         progressBarLabel->setVisible(true);
         progressBar->setVisible(false);
-        labelBlocksText->setText(QString("Block %1").arg(count));
+        labelBlocksText->setText(QString("Synced - Block %1").arg(count));
     }
     else
     {
@@ -634,13 +634,14 @@ void BitcoinGUI::setNumBlocks(int count, int nTotalBlocks)
             timeBehindText = tr("%n week(s)","",secs/(7*24*60*60));
         }
 
+        double pct = clientModel->getVerificationProgress() * 100.0;
         progressBarLabel->setVisible(true);
-        progressBarLabel->setText(tr("Syncing - %1 behind").arg(timeBehindText));
-        progressBar->setFormat(tr("%1 behind - %2/%3").arg(timeBehindText).arg(count).arg(nTotalBlocks));
+        progressBarLabel->setText(tr("Syncing %1% - %2 behind").arg(QString::number(pct, 'f', 2)).arg(timeBehindText));
+        progressBar->setFormat(tr("%1% - %2 behind (block %3/%4)").arg(QString::number(pct, 'f', 2)).arg(timeBehindText).arg(count).arg(nTotalBlocks));
         progressBar->setMaximum(1000000000);
         progressBar->setValue(clientModel->getVerificationProgress() * 1000000000.0 + 0.5);
         progressBar->setVisible(true);
-        labelBlocksText->setText(tr("Block %1 / %2").arg(count).arg(nTotalBlocks));
+        labelBlocksText->setText(tr("Syncing %1% - Block %2/%3").arg(QString::number(pct, 'f', 2)).arg(count).arg(nTotalBlocks));
 
         tooltip = tr("Catching up...") + QString("<br>") + tooltip;
         labelBlocksIcon->setMovie(syncIconMovie);
