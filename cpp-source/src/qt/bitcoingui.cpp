@@ -635,6 +635,7 @@ void BitcoinGUI::setNumBlocks(int count, int nTotalBlocks)
         }
 
         double pct = clientModel->getVerificationProgress() * 100.0;
+        if (pct > 99.99) pct = 99.99;
         progressBarLabel->setVisible(true);
         progressBarLabel->setText(tr("Syncing %1% - %2 behind").arg(QString::number(pct, 'f', 2)).arg(timeBehindText));
         progressBar->setFormat(tr("%1% - %2 behind (block %3/%4)").arg(QString::number(pct, 'f', 2)).arg(timeBehindText).arg(count).arg(nTotalBlocks));
