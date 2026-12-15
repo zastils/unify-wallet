@@ -195,7 +195,6 @@ ApplicationWindow {
                                 background: Rectangle { color: mi.highlighted ? "#1fb6e6" : "transparent"; radius: 4 }
                             }
                             MenuItem { text: "Backup wallet..."; onTriggered: backupDialog.open() }
-                            MenuItem { text: "Lock wallet"; onTriggered: wallet.lock() }
                             MenuSeparator {
                                 contentItem: Rectangle { implicitHeight: 1; color: "#22344a" }
                             }
