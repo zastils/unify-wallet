@@ -84,7 +84,51 @@ ApplicationWindow {
                     }
                 }
 
-                Item { height: 16 }
+                Item { height: 8 }
+
+                Rectangle {
+                    id: menuBtn
+                    Layout.fillWidth: true
+                    radius: 10; color: menuArea.containsMouse ? "#13283a" : "#102030"
+                    border.color: line; height: 40
+                    Text { anchors.verticalCenter: parent.verticalCenter; anchors.left: parent.left; anchors.leftMargin: 14; text: "Menu"; color: "#d7effb"; font.pixelSize: 13 }
+                    Text { anchors.verticalCenter: parent.verticalCenter; anchors.right: parent.right; anchors.rightMargin: 14; text: "▾"; color: muted; font.pixelSize: 12 }
+                    MouseArea {
+                        id: menuArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: appMenu.open()
+                    }
+                    Menu {
+                        id: appMenu
+                        x: 0
+                        y: parent.height + 4
+                        palette.window: "#121b26"
+                        palette.windowText: "#d7effb"
+                        palette.text: "#d7effb"
+                        palette.base: "#121b26"
+                        palette.highlight: "#1fb6e6"
+                        palette.highlightedText: "#06131a"
+                        background: Rectangle { implicitWidth: 200; color: "#121b26"; border.color: "#1f5670"; radius: 8 }
+                        delegate: MenuItem {
+                            id: mi
+                            contentItem: Text {
+                                text: mi.text
+                                color: mi.highlighted ? "#06131a" : "#d7effb"
+                                font.pixelSize: 13
+                                verticalAlignment: Text.AlignVCenter
+                                leftPadding: 8
+                            }
+                            background: Rectangle { color: mi.highlighted ? "#1fb6e6" : "transparent"; radius: 4 }
+                        }
+                        MenuItem { text: "Backup wallet..."; onTriggered: backupDialog.open() }
+                        MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: "#22344a" } }
+                        MenuItem { text: "Console / Info"; onTriggered: consoleDialog.open() }
+                        MenuItem { text: "About"; onTriggered: aboutDialog.open() }
+                        MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: "#22344a" } }
+                        MenuItem { text: "Close wallet"; onTriggered: Qt.quit() }
+                    }
+                }
+
+                Item { height: 8 }
 
                 Repeater {
                     model: [
@@ -164,48 +208,6 @@ ApplicationWindow {
                         Text { id: blk; anchors.centerIn: parent; text: "Block " + (client.blocks || 0); color: muted; font.pixelSize: 12 }
                     }
 
-                    Rectangle {
-                        id: menuBtn
-                        radius: 8; color: menuArea.containsMouse ? "#13283a" : "#102030"
-                        border.color: line; height: 34; width: 88
-                        Text { anchors.centerIn: parent; text: "Menu"; color: "#8fd3ee"; font.pixelSize: 12 }
-                        MouseArea {
-                            id: menuArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                            onClicked: appMenu.open()
-                        }
-                        Menu {
-                            id: appMenu
-                            y: parent.height + 4
-                            palette.window: "#171d26"
-                            palette.windowText: "#e8eef6"
-                            palette.text: "#e8eef6"
-                            palette.base: "#171d26"
-                            palette.highlight: "#2eb8f2"
-                            palette.highlightedText: "#08111b"
-                            background: Rectangle { implicitWidth: 180; color: "#171d26"; border.color: "#22344a"; radius: 8 }
-                            delegate: MenuItem {
-                                id: mi
-                                contentItem: Text {
-                                    text: mi.text
-                                    color: mi.highlighted ? "#06131a" : "#eaf4ff"
-                                    font.pixelSize: 13
-                                    verticalAlignment: Text.AlignVCenter
-                                    leftPadding: 8
-                                }
-                                background: Rectangle { color: mi.highlighted ? "#1fb6e6" : "transparent"; radius: 4 }
-                            }
-                            MenuItem { text: "Backup wallet..."; onTriggered: backupDialog.open() }
-                            MenuSeparator {
-                                contentItem: Rectangle { implicitHeight: 1; color: "#22344a" }
-                            }
-                            MenuItem { text: "Console / Info"; onTriggered: consoleDialog.open() }
-                            MenuItem { text: "About"; onTriggered: aboutDialog.open() }
-                            MenuSeparator {
-                                contentItem: Rectangle { implicitHeight: 1; color: "#22344a" }
-                            }
-                            MenuItem { text: "Close wallet"; onTriggered: Qt.quit() }
-                        }
-                    }
                 }
             }
 
