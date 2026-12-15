@@ -542,17 +542,24 @@ ApplicationWindow {
                                 selectByMouse: true
                             }
                             Button {
-                                text: "Unlock for staking"
+                                text: "Unlock"
                                 padding: 10
                                 background: Rectangle { radius: 8; color: parent.down ? "#1796bf" : "#1fb6e6" }
                                 contentItem: Text { text: parent.text; color: "#06131a"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                onClicked: { wallet.unlock(passField.text, false); passField.text = "" }
+                            }
+                            Button {
+                                text: "Unlock for staking only"
+                                padding: 10
+                                background: Rectangle { radius: 8; color: parent.down ? "#203044" : "#182333"; border.color: "#1f5670" }
+                                contentItem: Text { text: parent.text; color: "#d7effb"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                                 onClicked: { wallet.unlock(passField.text, true); passField.text = "" }
                             }
                             Button {
                                 text: "Lock"
                                 padding: 10
-                                background: Rectangle { radius: 8; color: parent.down ? "#263141" : "#1b2430"; border.color: line }
-                                contentItem: Text { text: parent.text; color: textColor; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                background: Rectangle { radius: 8; color: "#182333"; border.color: "#22344a" }
+                                contentItem: Text { text: parent.text; color: "#d7effb"; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                                 onClicked: wallet.lock()
                             }
                         }
