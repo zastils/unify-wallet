@@ -88,7 +88,9 @@ private:
     QLabel *labelEncryptionIcon;
     QLabel *labelStakingIcon;
     QLabel *labelConnectionsIcon;
+    QLabel *labelConnectionsText;
     QLabel *labelBlocksIcon;
+    QLabel *labelBlocksText;
     QLabel *progressBarLabel;
     QProgressBar *progressBar;
 

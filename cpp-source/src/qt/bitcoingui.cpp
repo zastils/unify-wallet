@@ -110,6 +110,7 @@ BitcoinGUI::BitcoinGUI(QWidget *parent) :
 
     // Create status bar
     statusBar();
+    statusBar()->setStyleSheet("QStatusBar { font-size: 12px; min-height: 28px; padding: 2px; } QStatusBar::item { border: 0px; }");
 
     // Status bar notification icons
     QFrame *frameBlocks = new QFrame();
@@ -123,15 +124,21 @@ BitcoinGUI::BitcoinGUI(QWidget *parent) :
     labelEncryptionIcon = new QLabel();
     labelStakingIcon = new QLabel();
     labelConnectionsIcon = new QLabel();
+    labelConnectionsText = new QLabel();
     labelBlocksIcon = new QLabel();
+    labelBlocksText = new QLabel();
+    labelConnectionsText->setStyleSheet("QLabel { font-size: 12px; padding-right: 8px; }");
+    labelBlocksText->setStyleSheet("QLabel { font-size: 12px; padding-right: 4px; }");
     frameBlocksLayout->addStretch();
     frameBlocksLayout->addWidget(labelEncryptionIcon);
     frameBlocksLayout->addStretch();
     frameBlocksLayout->addWidget(labelStakingIcon);
     frameBlocksLayout->addStretch();
     frameBlocksLayout->addWidget(labelConnectionsIcon);
+    frameBlocksLayout->addWidget(labelConnectionsText);
     frameBlocksLayout->addStretch();
     frameBlocksLayout->addWidget(labelBlocksIcon);
+    frameBlocksLayout->addWidget(labelBlocksText);
     frameBlocksLayout->addStretch();
 
     if (GetBoolArg("-staking", true))
@@ -145,9 +152,12 @@ BitcoinGUI::BitcoinGUI(QWidget *parent) :
     // Progress bar and label for blocks download
     progressBarLabel = new QLabel();
     progressBarLabel->setVisible(false);
+    progressBarLabel->setStyleSheet("QLabel { font-size: 12px; font-weight: bold; padding-left: 4px; padding-right: 6px; }");
     progressBar = new QProgressBar();
     progressBar->setAlignment(Qt::AlignCenter);
     progressBar->setVisible(false);
+    progressBar->setMinimumWidth(220);
+    progressBar->setMaximumHeight(18);
 
     // Override style sheet for progress bar for styles that have a segmented progress bar,
     // as they make the text unreadable (workaround for issue #1071)
@@ -553,6 +563,7 @@ void BitcoinGUI::setNumConnections(int count)
     }
     labelConnectionsIcon->setPixmap(QIcon(icon).pixmap(STATUSBAR_ICONSIZE,STATUSBAR_ICONSIZE));
     labelConnectionsIcon->setToolTip(tr("%n active connection(s) to Unify network", "", count));
+    labelConnectionsText->setText(tr("%n connection(s)", "", count));
 }
 
 void BitcoinGUI::setNumBlocks(int count, int nTotalBlocks)
@@ -601,8 +612,10 @@ void BitcoinGUI::setNumBlocks(int count, int nTotalBlocks)
 
         walletFrame->showOutOfSyncWarning(false);
 
-        progressBarLabel->setVisible(false);
+        progressBarLabel->setText(tr("Up to date") + QString(" - Block %1").arg(count));
+        progressBarLabel->setVisible(true);
         progressBar->setVisible(false);
+        labelBlocksText->setText(QString("Block %1").arg(count));
     }
     else
     {
@@ -622,10 +635,12 @@ void BitcoinGUI::setNumBlocks(int count, int nTotalBlocks)
         }
 
         progressBarLabel->setVisible(true);
-        progressBar->setFormat(tr("%1 behind").arg(timeBehindText));
+        progressBarLabel->setText(tr("Syncing - %1 behind").arg(timeBehindText));
+        progressBar->setFormat(tr("%1 behind - %2/%3").arg(timeBehindText).arg(count).arg(nTotalBlocks));
         progressBar->setMaximum(1000000000);
         progressBar->setValue(clientModel->getVerificationProgress() * 1000000000.0 + 0.5);
         progressBar->setVisible(true);
+        labelBlocksText->setText(tr("Block %1 / %2").arg(count).arg(nTotalBlocks));
 
         tooltip = tr("Catching up...") + QString("<br>") + tooltip;
         labelBlocksIcon->setMovie(syncIconMovie);
