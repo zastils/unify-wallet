@@ -526,21 +526,22 @@ ApplicationWindow {
 
                         Rectangle { Layout.fillWidth: true; height: 1; color: line }
                         Text { text: "Wallet lock"; color: "#1fb6e6"; font.pixelSize: 16; font.bold: true }
+                        TextField {
+                            id: passField
+                            Layout.preferredWidth: 360
+                            Layout.maximumWidth: 420
+                            placeholderText: "Passphrase"
+                            placeholderTextColor: "#6f7f92"
+                            echoMode: TextInput.Password
+                            color: "#eaf4ff"
+                            selectionColor: "#1fb6e6"
+                            selectedTextColor: "#06131a"
+                            background: Rectangle { radius: 8; color: "#101a24"; border.color: passField.activeFocus ? "#1fb6e6" : "#22344a" }
+                            padding: 10
+                            selectByMouse: true
+                        }
                         RowLayout {
                             spacing: 10
-                            TextField {
-                                id: passField
-                                Layout.preferredWidth: 320
-                                placeholderText: "Passphrase"
-                                placeholderTextColor: "#6f7f92"
-                                echoMode: TextInput.Password
-                                color: "#8fd3ee"
-                                selectionColor: "#1fb6e6"
-                                selectedTextColor: "#08111b"
-                                background: Rectangle { radius: 8; color: "#101a24"; border.color: passField.activeFocus ? "#1fb6e6" : "#22344a" }
-                                padding: 10
-                                selectByMouse: true
-                            }
                             Button {
                                 text: "Unlock"
                                 padding: 10
@@ -556,7 +557,7 @@ ApplicationWindow {
                                 onClicked: { wallet.unlock(passField.text, true); passField.text = "" }
                             }
                             Button {
-                                text: "Lock"
+                                text: "Lock wallet"
                                 padding: 10
                                 background: Rectangle { radius: 8; color: "#182333"; border.color: "#22344a" }
                                 contentItem: Text { text: parent.text; color: "#d7effb"; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
