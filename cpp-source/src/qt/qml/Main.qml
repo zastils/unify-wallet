@@ -190,29 +190,41 @@ ApplicationWindow {
             Rectangle {
                 visible: compact
                 Layout.fillWidth: true
-                Layout.preferredHeight: 52
+                Layout.preferredHeight: 64
                 color: "#0e1722"
                 border.color: line
-                RowLayout {
+                Flickable {
                     anchors.fill: parent
-                    anchors.margins: 6
-                    spacing: 6
-                    Repeater {
-                        model: [
-                            {label: "Overview", idx: 0},
-                            {label: "Send", idx: 1},
-                            {label: "Receive", idx: 2},
-                            {label: "Tx", idx: 3},
-                            {label: "Net", idx: 4}
-                        ]
-                        delegate: Rectangle {
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            radius: 8
-                            color: currentPage === modelData.idx ? "#13283a" : "transparent"
-                            border.color: currentPage === modelData.idx ? "#1f5670" : "transparent"
-                            Text { anchors.centerIn: parent; text: modelData.label; color: currentPage === modelData.idx ? accent2 : muted; font.pixelSize: 12; font.weight: currentPage === modelData.idx ? Font.DemiBold : Font.Normal }
-                            MouseArea { anchors.fill: parent; onClicked: currentPage = modelData.idx }
+                    anchors.leftMargin: 8
+                    anchors.rightMargin: 8
+                    anchors.topMargin: 8
+                    anchors.bottomMargin: 8
+                    contentWidth: navRow.implicitWidth
+                    contentHeight: height
+                    clip: true
+                    flickableDirection: Flickable.HorizontalFlick
+                    boundsBehavior: Flickable.StopAtBounds
+                    Row {
+                        id: navRow
+                        spacing: 10
+                        height: parent.height
+                        Repeater {
+                            model: [
+                                {label: "Overview", idx: 0},
+                                {label: "Send", idx: 1},
+                                {label: "Receive", idx: 2},
+                                {label: "Transactions", idx: 3},
+                                {label: "Network", idx: 4}
+                            ]
+                            delegate: Rectangle {
+                                height: parent.height
+                                width: Math.max(110, navText.implicitWidth + 28)
+                                radius: 10
+                                color: currentPage === modelData.idx ? "#13283a" : "transparent"
+                                border.color: currentPage === modelData.idx ? "#1f5670" : "transparent"
+                                Text { id: navText; anchors.centerIn: parent; text: modelData.label; color: currentPage === modelData.idx ? accent2 : muted; font.pixelSize: 17; font.weight: currentPage === modelData.idx ? Font.DemiBold : Font.Medium }
+                                MouseArea { anchors.fill: parent; onClicked: currentPage = modelData.idx }
+                            }
                         }
                     }
                 }
