@@ -559,6 +559,8 @@ void BitcoinGUI::setNumConnections(int count)
 {
     QString icon;
     if (count <= 0) icon = ":/icons/connect_0";
+    else if (count < 3) icon = ":/icons/connect_2";
+    else if (count < 6) icon = ":/icons/connect_3";
     else icon = ":/icons/connect_4";
     labelConnectionsIcon->setPixmap(QIcon(icon).pixmap(STATUSBAR_ICONSIZE,STATUSBAR_ICONSIZE));
     labelConnectionsIcon->setToolTip(tr("%n active connection(s) to Unify network", "", count));
