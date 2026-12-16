@@ -7,8 +7,8 @@ ApplicationWindow {
     visible: true
     width: 1180
     height: 760
-    minimumWidth: 980
-    minimumHeight: 640
+    minimumWidth: compact ? 320 : 980
+    minimumHeight: compact ? 480 : 640
     title: "Unify Wallet"
     color: bg
 
@@ -27,6 +27,7 @@ ApplicationWindow {
     palette.light: "#5fd4ff"
 
     property int currentPage: 0
+    property bool compact: width < 760
     property color bg: "#0b1118"
     property color panel: "#121b26"
     property color panel2: "#182333"
@@ -56,7 +57,8 @@ ApplicationWindow {
 
         // Sidebar
         Rectangle {
-            Layout.preferredWidth: 240
+            visible: !compact
+            Layout.preferredWidth: compact ? 0 : 240
             Layout.fillHeight: true
             color: "#0e1722"
             border.color: line
@@ -184,17 +186,55 @@ ApplicationWindow {
             Layout.fillHeight: true
             spacing: 0
 
+            // Compact nav (mobile)
+            Rectangle {
+                visible: compact
+                Layout.fillWidth: true
+                Layout.preferredHeight: 52
+                color: "#0e1722"
+                border.color: line
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: 6
+                    spacing: 6
+                    Repeater {
+                        model: [
+                            {label: "Overview", idx: 0},
+                            {label: "Send", idx: 1},
+                            {label: "Receive", idx: 2},
+                            {label: "Tx", idx: 3},
+                            {label: "Net", idx: 4}
+                        ]
+                        delegate: Rectangle {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            radius: 8
+                            color: currentPage === modelData.idx ? "#13283a" : "transparent"
+                            border.color: currentPage === modelData.idx ? "#1f5670" : "transparent"
+                            Text { anchors.centerIn: parent; text: modelData.label; color: currentPage === modelData.idx ? accent2 : muted; font.pixelSize: 12; font.weight: currentPage === modelData.idx ? Font.DemiBold : Font.Normal }
+                            MouseArea { anchors.fill: parent; onClicked: currentPage = modelData.idx }
+                        }
+                    }
+                }
+            }
+
             // Top bar
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 72
+                Layout.preferredHeight: compact ? 56 : 72
                 color: "#0e1722"
                 border.color: line
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 28
                     anchors.rightMargin: 28
-                    Text { text: ["Overview","Send","Receive","Transactions","Network"][currentPage]; color: textColor; font.pixelSize: 24; font.bold: true }
+                    Rectangle {
+                        visible: compact
+                        radius: 8; color: "#102030"; border.color: line; height: 34; width: 56
+                        Text { anchors.centerIn: parent; text: "Menu"; color: "#d7effb"; font.pixelSize: 12 }
+                        MouseArea { anchors.fill: parent; onClicked: appMenu.open() }
+                    }
+                    Text { text: ["Overview","Send","Receive","Transactions","Network"][currentPage]; color: textColor; font.pixelSize: compact ? 20 : 24; font.bold: true }
                     Item { Layout.fillWidth: true }
                     Rectangle {
                         radius: 999; color: "#102030"; border.color: "#1f5670"; height: 34; width: statusRow.implicitWidth + 24
