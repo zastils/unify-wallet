@@ -119,14 +119,13 @@ BitcoinGUI::BitcoinGUI(QWidget *parent) :
 //  frameBlocks->setMaximumWidth(56);
     frameBlocks->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
     QHBoxLayout *frameBlocksLayout = new QHBoxLayout(frameBlocks);
-    frameBlocksLayout->setContentsMargins(3,0,3,0);
-    frameBlocksLayout->setSpacing(3);
+    frameBlocksLayout->setContentsMargins(0,0,0,0);
+    frameBlocksLayout->setSpacing(2);
     labelEncryptionIcon = new QLabel();
     labelStakingIcon = new QLabel();
     labelConnectionsIcon = new QLabel();
     labelConnectionsText = new QLabel();
     labelBlocksIcon = new QLabel();
-    labelBlocksIcon->setContentsMargins(5, 0, 5, 0);
     labelBlocksText = new QLabel();
     labelConnectionsText->setStyleSheet("QLabel { font-size: 13px; font-weight: bold; padding-right: 10px; }");
     labelBlocksText->setStyleSheet("QLabel { font-size: 13px; font-weight: bold; padding-right: 4px; }");
@@ -611,7 +610,7 @@ void BitcoinGUI::setNumBlocks(int count, int nTotalBlocks)
     if(count >= nTotalBlocks && nTotalBlocks > 0)
     {
         tooltip = tr("Up to date") + QString(".<br>") + tooltip;
-        labelBlocksIcon->setPixmap(QIcon(":/icons/synced").pixmap(STATUSBAR_ICONSIZE - 10, STATUSBAR_ICONSIZE - 10));
+        labelBlocksIcon->setPixmap(QIcon(":/icons/synced").pixmap(STATUSBAR_ICONSIZE, STATUSBAR_ICONSIZE));
 
         walletFrame->showOutOfSyncWarning(false);
 
