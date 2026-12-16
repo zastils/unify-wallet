@@ -130,6 +130,7 @@ BitcoinGUI::BitcoinGUI(QWidget *parent) :
     labelConnectionsText->setStyleSheet("QLabel { font-size: 13px; font-weight: bold; padding-right: 10px; }");
     labelBlocksText->setStyleSheet("QLabel { font-size: 13px; font-weight: bold; padding-right: 4px; }");
     frameBlocksLayout->addStretch();
+    frameBlocksLayout->addSpacing(10);
     frameBlocksLayout->addWidget(labelBlocksIcon);
     frameBlocksLayout->addSpacing(3);
     frameBlocksLayout->addWidget(labelStakingIcon);
