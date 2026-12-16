@@ -244,6 +244,7 @@ ApplicationWindow {
                         }
                     }
                     Rectangle {
+                        visible: !compact
                         radius: 999; color: "#102030"; border.color: line; height: 34; width: blk.implicitWidth + 24
                         Text { id: blk; anchors.centerIn: parent; text: "Block " + (client.blocks || 0); color: muted; font.pixelSize: 12 }
                     }
@@ -269,15 +270,17 @@ ApplicationWindow {
             StackLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.margins: 28
+                Layout.margins: compact ? 10 : 28
                 currentIndex: currentPage
 
                 // Overview
                 ColumnLayout {
-                    spacing: 20
-                    RowLayout {
+                    spacing: compact ? 12 : 20
+                    GridLayout {
                         Layout.fillWidth: true
-                        spacing: 18
+                        columns: compact ? 1 : 3
+                        columnSpacing: 18
+                        rowSpacing: compact ? 10 : 18
                         Repeater {
                             model: [
                                 {name: "Available balance", value: fmt2(wallet.balance), unit: "UNIFY", color: textColor},
@@ -456,29 +459,36 @@ ApplicationWindow {
 
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 72
+                            Layout.preferredHeight: compact ? 140 : 72
                             radius: 12
                             color: "#101a24"
                             border.color: line
-                            RowLayout {
-                                anchors.fill: parent; anchors.margins: 14; spacing: 12
-                                Column { Layout.fillWidth: true; spacing: 4
+                            ColumnLayout {
+                                anchors.fill: parent; anchors.margins: 14; spacing: 10
+                                ColumnLayout { Layout.fillWidth: true; spacing: 4
                                     Text { text: "Current receive address"; color: muted; font.pixelSize: 11 }
-                                    Text { text: wallet.receiveAddress || "No address yet — generate one"; color: textColor; font.pixelSize: 14; font.family: "monospace"; elide: Text.ElideMiddle; wrapMode: Text.NoWrap; Layout.fillWidth: true }
+                                    Text { text: wallet.receiveAddress || "No address yet — generate one"; color: textColor; font.pixelSize: 13; font.family: "monospace"; elide: Text.ElideMiddle; wrapMode: Text.NoWrap; Layout.fillWidth: true }
                                 }
-                                Button {
-                                    text: "Copy"
-                                    padding: 10
-                                    background: Rectangle { radius: 8; color: parent.down ? "#263141" : "#1b2430"; border.color: line }
-                                    contentItem: Text { text: parent.text; color: textColor; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                                    onClicked: wallet.copyReceiveAddress()
-                                }
-                                Button {
-                                    text: "New address"
-                                    padding: 10
-                                    background: Rectangle { radius: 8; color: parent.down ? "#1796bf" : "#1fb6e6" }
-                                    contentItem: Text { text: parent.text; color: "#06131a"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                                    onClicked: wallet.newAddress("Receive")
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 10
+                                    Button {
+                                        Layout.fillWidth: compact
+                                        text: "Copy"
+                                        padding: 10
+                                        background: Rectangle { radius: 8; color: parent.down ? "#263141" : "#1b2430"; border.color: line }
+                                        contentItem: Text { text: parent.text; color: textColor; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                        onClicked: wallet.copyReceiveAddress()
+                                    }
+                                    Button {
+                                        Layout.fillWidth: compact
+                                        text: "New address"
+                                        padding: 10
+                                        background: Rectangle { radius: 8; color: parent.down ? "#1796bf" : "#1fb6e6" }
+                                        contentItem: Text { text: parent.text; color: "#06131a"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                        onClicked: wallet.newAddress("Receive")
+                                    }
+                                    Item { visible: !compact; Layout.fillWidth: true }
                                 }
                             }
                         }
@@ -570,8 +580,9 @@ ApplicationWindow {
                         Text { text: "Wallet lock"; color: "#1fb6e6"; font.pixelSize: 16; font.bold: true }
                         TextField {
                             id: passField
-                            Layout.preferredWidth: 360
-                            Layout.maximumWidth: 420
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: compact ? -1 : 360
+                            Layout.maximumWidth: compact ? -1 : 420
                             placeholderText: "Passphrase"
                             placeholderTextColor: "#6f7f92"
                             echoMode: TextInput.Password
@@ -582,9 +593,13 @@ ApplicationWindow {
                             padding: 10
                             selectByMouse: true
                         }
-                        RowLayout {
-                            spacing: 10
+                        GridLayout {
+                            Layout.fillWidth: true
+                            columns: compact ? 1 : 3
+                            columnSpacing: 10
+                            rowSpacing: 10
                             Button {
+                                Layout.fillWidth: compact
                                 text: "Unlock"
                                 padding: 10
                                 background: Rectangle { radius: 8; color: parent.down ? "#1796bf" : "#1fb6e6" }
@@ -592,6 +607,7 @@ ApplicationWindow {
                                 onClicked: { wallet.unlock(passField.text, false); passField.text = "" }
                             }
                             Button {
+                                Layout.fillWidth: compact
                                 text: "Unlock for staking only"
                                 padding: 10
                                 background: Rectangle { radius: 8; color: parent.down ? "#203044" : "#182333"; border.color: "#1f5670" }
@@ -599,6 +615,7 @@ ApplicationWindow {
                                 onClicked: { wallet.unlock(passField.text, true); passField.text = "" }
                             }
                             Button {
+                                Layout.fillWidth: compact
                                 text: "Lock wallet"
                                 padding: 10
                                 background: Rectangle { radius: 8; color: "#182333"; border.color: "#22344a" }
@@ -632,7 +649,7 @@ ApplicationWindow {
         palette.base: "#111821"
         modal: true
         anchors.centerIn: parent
-        width: 460
+        width: Math.min(window.width - 24, 460)
         background: Rectangle { color: "#121b26"; border.color: "#22344a"; radius: 12 }
         footer: DialogButtonBox {
             background: Rectangle { color: "#121b26"; radius: 12 }
@@ -649,7 +666,7 @@ ApplicationWindow {
             Text { text: "Unify Wallet"; color: "#1fb6e6"; font.pixelSize: 22; font.bold: true }
             Text { text: wallet && wallet.aboutText ? "" : "" ; visible: false }
             Text {
-                width: 400
+                width: Math.min(window.width - 80, 400)
                 wrapMode: Text.WordWrap
                 color: "#8fd3ee"
                 font.pixelSize: 13
@@ -677,8 +694,8 @@ ApplicationWindow {
         palette.base: "#101a24"
         modal: true
         anchors.centerIn: parent
-        width: 720
-        height: 560
+        width: Math.min(window.width - 24, 720)
+        height: Math.min(window.height - 24, 560)
         background: Rectangle { color: "#121b26"; border.color: "#22344a"; radius: 12 }
         footer: DialogButtonBox {
             background: Rectangle { color: "#121b26"; radius: 12 }
