@@ -97,7 +97,7 @@ ApplicationWindow {
                     Text { anchors.verticalCenter: parent.verticalCenter; anchors.right: parent.right; anchors.rightMargin: 14; text: "▾"; color: muted; font.pixelSize: 12 }
                     MouseArea {
                         id: menuArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                        onClicked: appMenu.open()
+                        onClicked: appMenu.popup()
                     }
                     Menu {
                         id: appMenu
@@ -109,15 +109,16 @@ ApplicationWindow {
                         palette.base: "#121b26"
                         palette.highlight: "#1fb6e6"
                         palette.highlightedText: "#06131a"
-                        background: Rectangle { implicitWidth: 200; color: "#121b26"; border.color: "#1f5670"; radius: 8 }
+                        background: Rectangle { implicitWidth: 240; color: "#121b26"; border.color: "#1f5670"; radius: 8 }
                         delegate: MenuItem {
                             id: mi
+                            implicitHeight: 44
                             contentItem: Text {
                                 text: mi.text
                                 color: mi.highlighted ? "#06131a" : "#d7effb"
-                                font.pixelSize: 13
+                                font.pixelSize: 15
                                 verticalAlignment: Text.AlignVCenter
-                                leftPadding: 8
+                                leftPadding: 10
                             }
                             background: Rectangle { color: mi.highlighted ? "#1fb6e6" : "transparent"; radius: 4 }
                         }
@@ -242,9 +243,15 @@ ApplicationWindow {
                     anchors.rightMargin: compact ? 12 : 28
                     Rectangle {
                         visible: compact
-                        radius: 8; color: "#102030"; border.color: line; height: 34; width: 56
-                        Text { anchors.centerIn: parent; text: "Menu"; color: "#d7effb"; font.pixelSize: 12 }
-                        MouseArea { anchors.fill: parent; onClicked: appMenu.open() }
+                        radius: 10; color: menuTouch.pressed ? "#1a3550" : "#102030"; border.color: "#1f5670"
+                        height: 44; width: 96
+                        Row {
+                            anchors.centerIn: parent
+                            spacing: 8
+                            Text { text: "☰"; color: accent2; font.pixelSize: 18; font.bold: true }
+                            Text { text: "Menu"; color: "#d7effb"; font.pixelSize: 15; font.weight: Font.DemiBold }
+                        }
+                        MouseArea { id: menuTouch; anchors.fill: parent; onClicked: appMenu.popup() }
                     }
                     Text { text: ["Overview","Send","Receive","Transactions","Network"][currentPage]; color: textColor; font.pixelSize: compact ? 20 : 24; font.bold: true }
                     Item { Layout.fillWidth: true }
