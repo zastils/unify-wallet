@@ -157,7 +157,9 @@ BitcoinGUI::BitcoinGUI(QWidget *parent) :
     progressBar->setAlignment(Qt::AlignCenter);
     progressBar->setVisible(false);
     progressBar->setMinimumWidth(280);
-    progressBar->setMaximumHeight(20);
+    progressBar->setMinimumHeight(24);
+    progressBar->setMaximumHeight(24);
+    progressBar->setStyleSheet("QProgressBar { font-size: 12px; font-weight: bold; }");
 
     // Override style sheet for progress bar for styles that have a segmented progress bar,
     // as they make the text unreadable (workaround for issue #1071)
