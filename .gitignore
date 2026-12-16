@@ -29,3 +29,5 @@ cpp-source/build-win/
 cpp-source/packaging-win/bundle/
 cpp-source/packaging-win/*.exe
 cpp-source/src/leveldb/*.a
+
+/android/deps/

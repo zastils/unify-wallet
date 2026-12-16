@@ -28,6 +28,12 @@
 #include "util/mutexlock.h"
 #include "util/posix_logger.h"
 
+#if defined(__ANDROID__)
+#define fread_unlocked fread
+#define fwrite_unlocked fwrite
+#define fflush_unlocked fflush
+#endif
+
 namespace leveldb {
 
 namespace {

@@ -207,6 +207,32 @@ class AtomicPointer {
   inline void NoBarrier_Store(void* v) { rep_ = v; }
 };
 
+// AArch64
+#elif defined(__aarch64__) && defined(__GNUC__)
+class AtomicPointer {
+ private:
+  void* rep_;
+ public:
+  AtomicPointer() { }
+  explicit AtomicPointer(void* v) : rep_(v) { }
+  inline void* Acquire_Load() const {
+    void* val;
+    __asm__ __volatile__("ldar %0, [%1]" : "=r"(val) : "r"(&rep_) : "memory");
+    return val;
+  }
+  inline void Release_Store(void* v) {
+    __asm__ __volatile__("stlr %1, [%0]" : : "r"(&rep_), "r"(v) : "memory");
+  }
+  inline void* NoBarrier_Load() const {
+    void* val;
+    __asm__ __volatile__("ldr %0, [%1]" : "=r"(val) : "r"(&rep_) : "memory");
+    return val;
+  }
+  inline void NoBarrier_Store(void* v) {
+    __asm__ __volatile__("str %1, [%0]" : : "r"(&rep_), "r"(v) : "memory");
+  }
+};
+
 // We have neither MemoryBarrier(), nor <cstdatomic>
 #else
 #error Please implement AtomicPointer for this platform.

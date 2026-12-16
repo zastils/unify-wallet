@@ -26,8 +26,8 @@ set(BDB_INCLUDE_DIR "" CACHE PATH "Berkeley DB include dir")
 set(BDB_LIBRARY "" CACHE FILEPATH "Berkeley DB library")
 set(MINIUPNPC_INCLUDE_DIR "" CACHE PATH "miniupnpc include dir")
 set(MINIUPNPC_LIBRARY "" CACHE FILEPATH "miniupnpc library (optional)")
-set(LEVELDB_LIBRARY "${CMAKE_CURRENT_SOURCE_DIR}/src/leveldb/libleveldb.a" CACHE FILEPATH "leveldb library")
-set(MEMENV_LIBRARY "${CMAKE_CURRENT_SOURCE_DIR}/src/leveldb/libmemenv.a" CACHE FILEPATH "memenv library")
+set(LEVELDB_LIBRARY "${CMAKE_CURRENT_SOURCE_DIR}/../android/deps/leveldb/libleveldb.a" CACHE FILEPATH "leveldb library")
+set(MEMENV_LIBRARY "${CMAKE_CURRENT_SOURCE_DIR}/../android/deps/leveldb/libmemenv.a" CACHE FILEPATH "memenv library")
 
 set(UNIFY_CORE_SOURCES
     src/qt/qmlbridge.cpp
