@@ -620,7 +620,10 @@ void BitcoinGUI::setNumBlocks(int count, int nTotalBlocks)
 
         progressBarLabel->setText(tr("Synced - Block %1").arg(count));
         progressBarLabel->setVisible(true);
-        progressBar->setVisible(false);
+        progressBar->setFormat(tr("Synced - Block %1").arg(count));
+        progressBar->setMaximum(1);
+        progressBar->setValue(1);
+        progressBar->setVisible(true);
         labelBlocksText->setText("");
     }
     else
