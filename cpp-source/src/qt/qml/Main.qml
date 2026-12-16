@@ -109,18 +109,20 @@ ApplicationWindow {
                         palette.base: "#121b26"
                         palette.highlight: "#1fb6e6"
                         palette.highlightedText: "#06131a"
-                        background: Rectangle { implicitWidth: 240; color: "#121b26"; border.color: "#1f5670"; radius: 8 }
+                        background: Rectangle { implicitWidth: 280; color: "#121b26"; border.color: "#1f5670"; radius: 10 }
                         delegate: MenuItem {
                             id: mi
-                            implicitHeight: 44
+                            implicitHeight: 56
+                            implicitWidth: 260
                             contentItem: Text {
                                 text: mi.text
-                                color: mi.highlighted ? "#06131a" : "#d7effb"
-                                font.pixelSize: 15
+                                color: mi.highlighted ? "#06131a" : "#eaf6ff"
+                                font.pixelSize: 18
+                                font.weight: Font.Medium
                                 verticalAlignment: Text.AlignVCenter
-                                leftPadding: 10
+                                leftPadding: 14
                             }
-                            background: Rectangle { color: mi.highlighted ? "#1fb6e6" : "transparent"; radius: 4 }
+                            background: Rectangle { color: mi.highlighted ? "#1fb6e6" : "#121b26"; radius: 4 }
                         }
                         MenuItem { text: "Backup wallet..."; onTriggered: backupDialog.open() }
                         MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: "#22344a" } }
