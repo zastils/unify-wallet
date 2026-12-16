@@ -226,8 +226,8 @@ ApplicationWindow {
                 border.color: line
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 28
-                    anchors.rightMargin: 28
+                    anchors.leftMargin: compact ? 12 : 28
+                    anchors.rightMargin: compact ? 12 : 28
                     Rectangle {
                         visible: compact
                         radius: 8; color: "#102030"; border.color: line; height: 34; width: 56
@@ -324,7 +324,7 @@ ApplicationWindow {
                         border.color: line
                         ColumnLayout {
                             anchors.fill: parent
-                            anchors.margins: 22
+                            anchors.margins: compact ? 12 : 22
                             spacing: 12
                             Text { text: "Recent transactions"; color: "#1fb6e6"; font.pixelSize: 18; font.bold: true }
                             Rectangle { Layout.fillWidth: true; height: 1; color: line }
@@ -365,7 +365,7 @@ ApplicationWindow {
                 Rectangle {
                     radius: 16; color: panel; border.color: line
                     ColumnLayout {
-                        anchors.fill: parent; anchors.margins: 28; spacing: 16
+                        anchors.fill: parent; anchors.margins: compact ? 14 : 28; spacing: 16
                         Text { text: "Send UNIFY"; color: "#1fb6e6"; font.pixelSize: 22; font.bold: true }
                         Text { text: "Send coins to a Unify address. Wallet must be unlocked."; color: muted; font.pixelSize: 13; wrapMode: Text.WordWrap; Layout.fillWidth: true }
 
@@ -406,7 +406,8 @@ ApplicationWindow {
                             Text { text: "Amount"; color: muted; font.pixelSize: 13 }
                             TextField {
                                 id: sendAmount
-                                Layout.preferredWidth: 260
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: compact ? -1 : 260
                                 placeholderText: "0.00"
                                 placeholderTextColor: "#6f7f92"
                                 color: "#8fd3ee"
@@ -449,7 +450,7 @@ ApplicationWindow {
                 Rectangle {
                     radius: 16; color: panel; border.color: line
                     ColumnLayout {
-                        anchors.fill: parent; anchors.margins: 28; spacing: 16
+                        anchors.fill: parent; anchors.margins: compact ? 14 : 28; spacing: 16
                         Text { text: "Receive UNIFY"; color: "#1fb6e6"; font.pixelSize: 22; font.bold: true }
                         Text { text: "Share a receiving address. Generate a new one for each payment if you want better privacy."; color: muted; font.pixelSize: 13; wrapMode: Text.WordWrap; Layout.fillWidth: true }
 
@@ -516,7 +517,7 @@ ApplicationWindow {
                 Rectangle {
                     radius: 16; color: panel; border.color: line
                     ColumnLayout {
-                        anchors.fill: parent; anchors.margins: 22; spacing: 12
+                        anchors.fill: parent; anchors.margins: compact ? 12 : 22; spacing: 12
                         Text { text: "Transactions"; color: "#1fb6e6"; font.pixelSize: 22; font.bold: true }
                         Rectangle { Layout.fillWidth: true; height: 1; color: line }
                         ListView {
@@ -548,7 +549,7 @@ ApplicationWindow {
                 Rectangle {
                     radius: 16; color: panel; border.color: line
                     ColumnLayout {
-                        anchors.fill: parent; anchors.margins: 28; spacing: 14
+                        anchors.fill: parent; anchors.margins: compact ? 14 : 28; spacing: 14
                         Text { text: "Network"; color: "#1fb6e6"; font.pixelSize: 22; font.bold: true }
                         Rectangle { Layout.fillWidth: true; height: 1; color: line }
                         GridLayout {
