@@ -120,7 +120,7 @@ BitcoinGUI::BitcoinGUI(QWidget *parent) :
     frameBlocks->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
     QHBoxLayout *frameBlocksLayout = new QHBoxLayout(frameBlocks);
     frameBlocksLayout->setContentsMargins(0,0,0,0);
-    frameBlocksLayout->setSpacing(2);
+    frameBlocksLayout->setSpacing(3);
     labelEncryptionIcon = new QLabel();
     labelStakingIcon = new QLabel();
     labelConnectionsIcon = new QLabel();
@@ -131,15 +131,14 @@ BitcoinGUI::BitcoinGUI(QWidget *parent) :
     labelBlocksText->setStyleSheet("QLabel { font-size: 13px; font-weight: bold; padding-right: 4px; }");
     frameBlocksLayout->addStretch();
     frameBlocksLayout->addWidget(labelEncryptionIcon);
-    frameBlocksLayout->addStretch();
     frameBlocksLayout->addSpacing(10);
     frameBlocksLayout->addWidget(labelStakingIcon);
     frameBlocksLayout->addSpacing(3);
     frameBlocksLayout->addWidget(labelConnectionsIcon);
-    frameBlocksLayout->addWidget(labelConnectionsText);
-    frameBlocksLayout->addStretch();
+    frameBlocksLayout->addSpacing(3);
     frameBlocksLayout->addWidget(labelBlocksIcon);
-    frameBlocksLayout->addWidget(labelBlocksText);
+    frameBlocksLayout->addSpacing(6);
+    frameBlocksLayout->addWidget(labelConnectionsText);
     frameBlocksLayout->addStretch();
 
     if (GetBoolArg("-staking", true))
