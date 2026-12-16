@@ -562,7 +562,7 @@ void BitcoinGUI::setNumConnections(int count)
     else icon = ":/icons/connect_4";
     labelConnectionsIcon->setPixmap(QIcon(icon).pixmap(STATUSBAR_ICONSIZE,STATUSBAR_ICONSIZE));
     labelConnectionsIcon->setToolTip(tr("%n active connection(s) to Unify network", "", count));
-    labelConnectionsText->setText(tr("Network: %n connection(s)", "", count));
+    labelConnectionsText->setText(tr("Network: %n connection", "Network: %n connections", count));
 }
 
 void BitcoinGUI::setNumBlocks(int count, int nTotalBlocks)
