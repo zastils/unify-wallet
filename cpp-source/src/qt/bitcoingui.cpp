@@ -126,6 +126,7 @@ BitcoinGUI::BitcoinGUI(QWidget *parent) :
     labelConnectionsIcon = new QLabel();
     labelConnectionsText = new QLabel();
     labelBlocksIcon = new QLabel();
+    labelBlocksIcon->setContentsMargins(5, 0, 5, 0);
     labelBlocksText = new QLabel();
     labelConnectionsText->setStyleSheet("QLabel { font-size: 13px; font-weight: bold; padding-right: 10px; }");
     labelBlocksText->setStyleSheet("QLabel { font-size: 13px; font-weight: bold; padding-right: 4px; }");
@@ -610,7 +611,7 @@ void BitcoinGUI::setNumBlocks(int count, int nTotalBlocks)
     if(count >= nTotalBlocks && nTotalBlocks > 0)
     {
         tooltip = tr("Up to date") + QString(".<br>") + tooltip;
-        labelBlocksIcon->setPixmap(QIcon(":/icons/synced").pixmap(STATUSBAR_ICONSIZE, STATUSBAR_ICONSIZE));
+        labelBlocksIcon->setPixmap(QIcon(":/icons/synced").pixmap(STATUSBAR_ICONSIZE - 10, STATUSBAR_ICONSIZE - 10));
 
         walletFrame->showOutOfSyncWarning(false);
 
