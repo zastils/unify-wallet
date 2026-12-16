@@ -613,9 +613,9 @@ void BitcoinGUI::setNumBlocks(int count, int nTotalBlocks)
 
         walletFrame->showOutOfSyncWarning(false);
 
-        progressBarLabel->setText(tr("Synced - Block %1").arg(count));
+        progressBarLabel->setText(tr("Synced"));
         progressBarLabel->setVisible(true);
-        progressBar->setFormat(tr("Synced - Block %1").arg(count));
+        progressBar->setFormat(tr("Block %1 / %2").arg(count).arg(nTotalBlocks));
         progressBar->setMaximum(1);
         progressBar->setValue(1);
         progressBar->setVisible(true);
@@ -639,8 +639,8 @@ void BitcoinGUI::setNumBlocks(int count, int nTotalBlocks)
         }
 
         progressBarLabel->setVisible(true);
-        progressBarLabel->setText(tr("Syncing - %1 behind").arg(timeBehindText));
-        progressBar->setFormat(tr("%1 behind (block %2/%3)").arg(timeBehindText).arg(count).arg(nTotalBlocks));
+        progressBarLabel->setText(tr("Out of sync"));
+        progressBar->setFormat(tr("Block %1 / %2 (%3 behind)").arg(count).arg(nTotalBlocks).arg(timeBehindText));
         progressBar->setMaximum(1000000000);
         progressBar->setValue(clientModel->getVerificationProgress() * 1000000000.0 + 0.5);
         progressBar->setVisible(true);
