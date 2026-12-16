@@ -623,22 +623,20 @@ void BitcoinGUI::setNumBlocks(int count, int nTotalBlocks)
         QString timeBehindText;
         if(secs < 48*60*60)
         {
-            timeBehindText = tr("%n hour(s)","",secs/(60*60));
+            timeBehindText = QString("%1hrs").arg(secs/(60*60));
         }
         else if(secs < 14*24*60*60)
         {
-            timeBehindText = tr("%n day(s)","",secs/(24*60*60));
+            timeBehindText = QString("%1days").arg(secs/(24*60*60));
         }
         else
         {
-            timeBehindText = tr("%n week(s)","",secs/(7*24*60*60));
+            timeBehindText = QString("%1wks").arg(secs/(7*24*60*60));
         }
 
-        double pct = clientModel->getVerificationProgress() * 100.0;
-        if (pct > 99.99) pct = 99.99;
         progressBarLabel->setVisible(true);
-        progressBarLabel->setText(tr("Syncing %1% - %2 behind").arg(QString::number(pct, 'f', 2)).arg(timeBehindText));
-        progressBar->setFormat(tr("%1% - %2 behind (block %3/%4)").arg(QString::number(pct, 'f', 2)).arg(timeBehindText).arg(count).arg(nTotalBlocks));
+        progressBarLabel->setText(tr("Syncing - %1 behind").arg(timeBehindText));
+        progressBar->setFormat(tr("%1 behind (block %2/%3)").arg(timeBehindText).arg(count).arg(nTotalBlocks));
         progressBar->setMaximum(1000000000);
         progressBar->setValue(clientModel->getVerificationProgress() * 1000000000.0 + 0.5);
         progressBar->setVisible(true);
