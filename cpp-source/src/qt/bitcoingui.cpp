@@ -615,7 +615,7 @@ void BitcoinGUI::setNumBlocks(int count, int nTotalBlocks)
 
         progressBarLabel->setText(tr("Synced"));
         progressBarLabel->setVisible(true);
-        progressBar->setFormat(tr("Block %1 / %2").arg(count).arg(nTotalBlocks));
+        progressBar->setFormat(tr("Block %1 / %2 (100%)").arg(count).arg(nTotalBlocks));
         progressBar->setMaximum(1);
         progressBar->setValue(1);
         progressBar->setVisible(true);
@@ -638,9 +638,11 @@ void BitcoinGUI::setNumBlocks(int count, int nTotalBlocks)
             timeBehindText = QString("%1wks").arg(secs/(7*24*60*60));
         }
 
+        double pct = clientModel->getVerificationProgress() * 100.0;
+        if (pct > 99.99) pct = 99.99;
         progressBarLabel->setVisible(true);
         progressBarLabel->setText(tr("Out of sync"));
-        progressBar->setFormat(tr("Block %1 / %2 (%3 behind)").arg(count).arg(nTotalBlocks).arg(timeBehindText));
+        progressBar->setFormat(tr("Block %1 / %2 (%3% - %4 behind)").arg(count).arg(nTotalBlocks).arg(QString::number(pct, 'f', 2)).arg(timeBehindText));
         progressBar->setMaximum(1000000000);
         progressBar->setValue(clientModel->getVerificationProgress() * 1000000000.0 + 0.5);
         progressBar->setVisible(true);
