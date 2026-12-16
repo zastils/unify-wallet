@@ -157,8 +157,8 @@ BitcoinGUI::BitcoinGUI(QWidget *parent) :
     progressBar->setAlignment(Qt::AlignCenter);
     progressBar->setVisible(false);
     progressBar->setMinimumWidth(280);
-    progressBar->setMinimumHeight(24);
-    progressBar->setMaximumHeight(24);
+    progressBar->setMinimumHeight(30);
+    progressBar->setMaximumHeight(30);
     progressBar->setStyleSheet("QProgressBar { font-size: 12px; font-weight: bold; }");
 
     // Override style sheet for progress bar for styles that have a segmented progress bar,
@@ -334,6 +334,9 @@ void BitcoinGUI::createMenuBar()
 void BitcoinGUI::createToolBars()
 {
     QToolBar *toolbar = addToolBar(tr("Tabs toolbar"));
+    toolbar->setMovable(false);
+    toolbar->setFloatable(false);
+    toolbar->setContextMenuPolicy(Qt::PreventContextMenu);
     toolbar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     toolbar->addAction(overviewAction);
     toolbar->addAction(sendCoinsAction);
