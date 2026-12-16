@@ -133,7 +133,7 @@ BitcoinGUI::BitcoinGUI(QWidget *parent) :
     frameBlocksLayout->addWidget(labelEncryptionIcon);
     frameBlocksLayout->addStretch();
     frameBlocksLayout->addWidget(labelStakingIcon);
-    frameBlocksLayout->addStretch();
+    frameBlocksLayout->addSpacing(3);
     frameBlocksLayout->addWidget(labelConnectionsIcon);
     frameBlocksLayout->addWidget(labelConnectionsText);
     frameBlocksLayout->addStretch();
