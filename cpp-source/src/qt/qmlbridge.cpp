@@ -255,8 +255,9 @@ QString QmlWalletBridge::spvDebug() const
             if (pStart) pnode->PushGetBlocks(pStart, uint256(0));
         }
     }
-    return QString("SPV on | inv=%1 merkle=%2 headers=%3 tx=%4 | %5 | best=%6")
-        .arg(nSPVInv).arg(nSPVMerkle).arg(nSPVHeaders).arg(nSPVTx)
+    int nPeers = 0; { LOCK(cs_vNodes); nPeers = (int)vNodes.size(); }
+    return QString("SPV on | peers=%1 inv=%2 merkle=%3 headers=%4 tx=%5 | %6 | best=%7")
+        .arg(nPeers).arg(nSPVInv).arg(nSPVMerkle).arg(nSPVHeaders).arg(nSPVTx)
         .arg(QString::fromStdString(strSPVStatus))
         .arg(nBestHeight);
 }
