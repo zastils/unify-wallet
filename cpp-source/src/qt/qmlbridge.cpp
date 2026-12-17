@@ -269,24 +269,7 @@ QString QmlWalletBridge::spvDebug() const
     extern int nSPVInv, nSPVMerkle, nSPVHeaders, nSPVTx;
     extern std::string strSPVStatus;
     if (!fSPV) return QString("SPV off");
-    // PoC kick: keep requesting next batches while syncing
-    {
-        LOCK(cs_main);
-        // clear stale asked-for so we can re-request
-        std::vector<CInv> vInvs;
-        for (limitedmap<CInv,int64>::const_iterator it = mapAlreadyAskedFor.begin(); it != mapAlreadyAskedFor.end(); ++it)
-            vInvs.push_back(it->first);
-        for (const CInv &inv : vInvs)
-            mapAlreadyAskedFor.erase(inv);
-    }
-    {
-        LOCK(cs_vNodes);
-        for (CNode* pnode : vNodes)
-        {
-            CBlockIndex* pStart = pindexBest ? pindexBest : pindexGenesisBlock;
-            if (pStart) pnode->PushGetBlocks(pStart, uint256(0));
-        }
-    }
+    // (kick removed - was causing connection churn)
     int nPeers = 0; { LOCK(cs_vNodes); nPeers = (int)vNodes.size(); }
     return QString("SPV on | peers=%1 inv=%2 merkle=%3 headers=%4 tx=%5 | %6 | best=%7")
         .arg(nPeers).arg(nSPVInv).arg(nSPVMerkle).arg(nSPVHeaders).arg(nSPVTx)
