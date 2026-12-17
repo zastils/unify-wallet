@@ -118,6 +118,11 @@ bool LoadSPVHeaders()
     if (!fSPV) return false;
     boost::filesystem::path path = SPVHeadersPath();
     if (!boost::filesystem::exists(path)) return false;
+    // Recovery: previous buggy save could corrupt state. Skip auto-load for now.
+    // (User can rescan; clean shutdown saves will be re-enabled once stable.)
+    printf("SPV: found spvheaders.dat but auto-load disabled in this recovery build; deleting\n");
+    try { boost::filesystem::remove(path); } catch (...) { }
+    return false;
     try {
         FILE* f = fopen(path.string().c_str(), "rb");
         if (!f) return false;
