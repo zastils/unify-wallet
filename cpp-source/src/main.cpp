@@ -4468,12 +4468,6 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                     nBestHeight = pindexBest->nHeight;
                     nTimeBestReceived = GetTime();
                 }
-                if (pblocktree)
-                    pblocktree->WriteBlockIndex(CDiskBlockIndex(pindex));
-            }
-            else
-            {
-                // already known; still ensure best pointers are sane
             }
         }
 
@@ -4549,12 +4543,6 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                     nBestHeight = pindexBest->nHeight;
                     nTimeBestReceived = GetTime();
                 }
-                if (pblocktree)
-                    pblocktree->WriteBlockIndex(CDiskBlockIndex(pindex));
-            }
-            else
-            {
-                // already known; still ensure best pointers are sane
             }
         }
 
