@@ -59,6 +59,11 @@ bool fReindex = false;
 bool fSPV = false;
 std::map<uint256, uint256> mapSPVTxBlock; // txhash -> blockhash (experimental SPV)
 CCriticalSection cs_spvtx;
+int nSPVInv = 0;
+int nSPVMerkle = 0;
+int nSPVHeaders = 0;
+int nSPVTx = 0;
+std::string strSPVStatus = "idle";
 bool fBenchmark = false;
 bool fTxIndex = false;
 unsigned int nCoinCacheSize = 5000;
@@ -3996,6 +4001,7 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
             // Kick off SPV sync
             CBlockIndex* pStart = pindexBest ? pindexBest : pindexGenesisBlock;
             pfrom->PushGetBlocks(pStart, uint256(0));
+            strSPVStatus = "sent filterload+getblocks";
             printf("SPV: requested block inventory from %s (start height %d)\n", pfrom->addr.ToString().c_str(), pStart ? pStart->nHeight : -1);
         }
     }
@@ -4080,6 +4086,7 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
 
         // find last block in inv vector
         unsigned int nLastBlock = (unsigned int)(-1);
+        if (fSPV) { nSPVInv += (int)vInv.size(); strSPVStatus = "got inv"; }
         for (unsigned int nInv = 0; nInv < vInv.size(); nInv++) {
             if (vInv[vInv.size() - 1 - nInv].type == MSG_BLOCK) {
                 nLastBlock = vInv.size() - 1 - nInv;
@@ -4253,6 +4260,7 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                 tx.GetHash().ToString().c_str(),
                 mempool.mapTx.size());
 
+            if (fSPV) nSPVTx++;
             if (fSPV && pwalletMain)
             {
                 uint256 hashBlockTx = 0;
@@ -4353,6 +4361,8 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
     {
         std::vector<CBlockHeader> vHeaders;
         vRecv >> vHeaders;
+        nSPVHeaders += (int)vHeaders.size();
+        strSPVStatus = "headers";
         if (fDebugNet)
             printf("SPV: received %u headers\n", (unsigned)vHeaders.size());
 
@@ -4473,6 +4483,8 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                     itw->second.hashBlock = hash;
             }
         }
+        nSPVMerkle++;
+        strSPVStatus = "merkleblock";
         if (fDebugNet)
             printf("SPV: merkleblock %s matched=%" PRIszu "\n", hash.ToString().c_str(), vMatch.size());
     }

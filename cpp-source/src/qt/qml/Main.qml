@@ -683,6 +683,8 @@ ApplicationWindow {
                             }
                         }
                         Text { id: spvRescanResult; color: muted; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Text { id: spvDbg; visible: wallet.spvMode; color: "#8fd3ee"; font.pixelSize: 11; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Timer { interval: 2000; running: wallet.spvMode; repeat: true; triggeredOnStart: true; onTriggered: spvDbg.text = wallet.spvDebug() }
                         Item { Layout.fillHeight: true }
                     }
                     }

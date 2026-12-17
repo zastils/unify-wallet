@@ -237,6 +237,18 @@ bool QmlWalletBridge::spvMode() const
     return fSPV;
 }
 
+QString QmlWalletBridge::spvDebug() const
+{
+    extern bool fSPV;
+    extern int nSPVInv, nSPVMerkle, nSPVHeaders, nSPVTx;
+    extern std::string strSPVStatus;
+    if (!fSPV) return QString("SPV off");
+    return QString("SPV on | inv=%1 merkle=%2 headers=%3 tx=%4 | %5 | best=%6")
+        .arg(nSPVInv).arg(nSPVMerkle).arg(nSPVHeaders).arg(nSPVTx)
+        .arg(QString::fromStdString(strSPVStatus))
+        .arg(nBestHeight);
+}
+
 QString QmlWalletBridge::addNode(const QString &node)
 {
     std::string s = node.trimmed().toStdString();
