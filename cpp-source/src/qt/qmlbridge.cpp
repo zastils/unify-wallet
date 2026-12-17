@@ -240,19 +240,44 @@ bool QmlWalletBridge::spvMode() const
 QString QmlWalletBridge::requestSPVRescan()
 {
     extern bool fSPV;
+    extern std::map<uint256, uint256> mapSPVTxBlock;
+    extern CCriticalSection cs_spvtx;
     if (!fSPV) return QString("Not in SPV mode");
+    if (!pindexGenesisBlock) return QString("Genesis block not ready");
+
+    // Experimental true SPV rescan: reset SPV header chain to genesis and re-request filtered blocks.
+    {
+        LOCK(cs_main);
+        // Remove non-genesis entries from mapBlockIndex (leak objects to avoid dangling ptrs in other sets)
+        for (auto it = mapBlockIndex.begin(); it != mapBlockIndex.end(); )
+        {
+            if (it->second == pindexGenesisBlock) { ++it; continue; }
+            it = mapBlockIndex.erase(it);
+        }
+        pindexGenesisBlock->pnext = NULL;
+        pindexBest = pindexGenesisBlock;
+        hashBestChain = pindexGenesisBlock->GetBlockHash();
+        nBestHeight = pindexGenesisBlock->nHeight;
+        nTimeBestReceived = GetTime();
+        setBlockIndexValid.clear();
+        setBlockIndexValid.insert(pindexGenesisBlock);
+    }
+    {
+        LOCK(cs_spvtx);
+        mapSPVTxBlock.clear();
+    }
+
+    int n = 0;
     {
         LOCK(cs_vNodes);
-        int n = 0;
         for (CNode* pnode : vNodes)
         {
-            if (pindexGenesisBlock)
-                pnode->PushGetBlocks(pindexGenesisBlock, uint256(0));
+            pnode->PushGetBlocks(pindexGenesisBlock, uint256(0));
             n++;
         }
-        if (n == 0) return QString("No connected peers");
-        return QString("SPV rescan requested from %1 peer(s)").arg(n);
     }
+    if (n == 0) return QString("SPV index reset; no connected peers yet");
+    return QString("SPV rescan started from genesis (%1 peer(s))").arg(n);
 }
 
 void QmlClientBridge::setClientModel(ClientModel *m)
