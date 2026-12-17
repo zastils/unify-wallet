@@ -271,6 +271,15 @@ QString QmlWalletBridge::spvDebug() const
     if (!fSPV) return QString("SPV off");
     // PoC kick: keep requesting next batches while syncing
     {
+        LOCK(cs_main);
+        // clear stale asked-for so we can re-request
+        std::vector<CInv> vInvs;
+        for (limitedmap<CInv,int64>::const_iterator it = mapAlreadyAskedFor.begin(); it != mapAlreadyAskedFor.end(); ++it)
+            vInvs.push_back(it->first);
+        for (const CInv &inv : vInvs)
+            mapAlreadyAskedFor.erase(inv);
+    }
+    {
         LOCK(cs_vNodes);
         for (CNode* pnode : vNodes)
         {
