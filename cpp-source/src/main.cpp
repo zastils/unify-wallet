@@ -77,8 +77,9 @@ void SaveSPVHeaders(bool force)
     int64 now = GetTime();
     if (!force)
     {
-        if (!fSPVHeadersDirty) return;
-        if (now - nLastSPVSave < 60) return;
+        // Autosave disabled: copying full header chain blocks cs_main and can drop peers.
+        // Save happens on clean shutdown (force=true).
+        return;
     }
     std::vector<CBlockHeader> v;
     std::vector<std::pair<uint256,uint256> > vTxBlock;
@@ -120,38 +121,48 @@ bool LoadSPVHeaders()
     try {
         FILE* f = fopen(path.string().c_str(), "rb");
         if (!f) return false;
-        CAutoFile file(f, SER_DISK, CLIENT_VERSION);
-        std::string magic; std::vector<CBlockHeader> v;
+        std::string magic;
+        std::vector<CBlockHeader> v;
         std::vector<std::pair<uint256,uint256> > vTxBlock;
-        file >> magic;
-        if (magic != "UNIFYSPV1" && magic != "UNIFYSPV2") return false;
-        file >> v;
-        if (magic == "UNIFYSPV2")
-            file >> vTxBlock;
-        LOCK(cs_main);
-        for (const CBlockHeader& h : v)
         {
-            uint256 hash = h.GetHash();
-            if (mapBlockIndex.count(hash)) continue;
-            std::map<uint256, CBlockIndex*>::iterator miPrev = mapBlockIndex.find(h.hashPrevBlock);
-            if (miPrev == mapBlockIndex.end()) continue;
-            CBlockIndex* pindexNew = new CBlockIndex();
-            CBlockIndex* &pindex = mapBlockIndex[hash];
-            pindex = pindexNew;
-            pindex->phashBlock = &mapBlockIndex.find(hash)->first;
-            pindex->nVersion = h.nVersion;
-            pindex->hashMerkleRoot = h.hashMerkleRoot;
-            pindex->nTime = h.nTime;
-            pindex->nBits = h.nBits;
-            pindex->nNonce = h.nNonce;
-            pindex->pprev = (*miPrev).second;
-            pindex->nHeight = pindex->pprev->nHeight + 1;
-            if (!pindexBest || pindex->nHeight > pindexBest->nHeight)
+            CAutoFile file(f, SER_DISK, CLIENT_VERSION);
+            file >> magic;
+            if (magic != "UNIFYSPV1" && magic != "UNIFYSPV2") {
+                printf("SPV: bad spvheaders magic, ignoring\n");
+                try { boost::filesystem::remove(path); } catch (...) { }
+                return false;
+            }
+            file >> v;
+            if (magic == "UNIFYSPV2")
+                file >> vTxBlock;
+        }
+        // Apply after file is fully read/closed.
+        {
+            LOCK(cs_main);
+            for (const CBlockHeader& h : v)
             {
-                pindexBest = pindex;
-                hashBestChain = pindex->GetBlockHash();
-                nBestHeight = pindexBest->nHeight;
-                nTimeBestReceived = GetTime();
+                uint256 hash = h.GetHash();
+                if (mapBlockIndex.count(hash)) continue;
+                std::map<uint256, CBlockIndex*>::iterator miPrev = mapBlockIndex.find(h.hashPrevBlock);
+                if (miPrev == mapBlockIndex.end()) continue;
+                CBlockIndex* pindexNew = new CBlockIndex();
+                CBlockIndex* &pindex = mapBlockIndex[hash];
+                pindex = pindexNew;
+                pindex->phashBlock = &mapBlockIndex.find(hash)->first;
+                pindex->nVersion = h.nVersion;
+                pindex->hashMerkleRoot = h.hashMerkleRoot;
+                pindex->nTime = h.nTime;
+                pindex->nBits = h.nBits;
+                pindex->nNonce = h.nNonce;
+                pindex->pprev = (*miPrev).second;
+                pindex->nHeight = pindex->pprev->nHeight + 1;
+                if (!pindexBest || pindex->nHeight > pindexBest->nHeight)
+                {
+                    pindexBest = pindex;
+                    hashBestChain = pindex->GetBlockHash();
+                    nBestHeight = pindexBest->nHeight;
+                    nTimeBestReceived = GetTime();
+                }
             }
         }
         {
@@ -159,7 +170,6 @@ bool LoadSPVHeaders()
             for (const auto &kv : vTxBlock)
                 mapSPVTxBlock[kv.first] = kv.second;
         }
-        // Re-link wallet txs to known blocks for confirmations
         if (pwalletMain)
         {
             std::map<uint256,uint256> txBlockCopy;
@@ -178,7 +188,18 @@ bool LoadSPVHeaders()
         }
         printf("SPV: loaded %u headers, %u tx mappings, best=%d\n", (unsigned)v.size(), (unsigned)vTxBlock.size(), nBestHeight);
         return true;
-    } catch (...) { return false; }
+    } catch (std::exception& e) {
+        printf("SPV: failed to load spvheaders.dat (%s), deleting\n", e.what());
+        try { boost::filesystem::remove(SPVHeadersPath()); } catch (...) { }
+        // reset to clean state
+        try { ResetSPVChainToGenesis(); } catch (...) { }
+        return false;
+    } catch (...) {
+        printf("SPV: failed to load spvheaders.dat, deleting\n");
+        try { boost::filesystem::remove(SPVHeadersPath()); } catch (...) { }
+        try { ResetSPVChainToGenesis(); } catch (...) { }
+        return false;
+    }
 }
 
 void ResetSPVChainToGenesis()
