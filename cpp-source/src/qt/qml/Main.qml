@@ -571,8 +571,19 @@ ApplicationWindow {
                 // Network
                 Rectangle {
                     radius: 16; color: panel; border.color: line
+                    Flickable {
+                        anchors.fill: parent
+                        contentWidth: width
+                        contentHeight: netCol.implicitHeight + (compact ? 28 : 56)
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                     ColumnLayout {
-                        anchors.fill: parent; anchors.margins: compact ? 14 : 28; spacing: 14
+                        id: netCol
+                        width: parent.width - (compact ? 28 : 56)
+                        x: compact ? 14 : 28
+                        y: compact ? 14 : 28
+                        spacing: 14
                         Text { text: "Network"; color: "#1fb6e6"; font.pixelSize: 22; font.bold: true }
                         Rectangle { Layout.fillWidth: true; height: 1; color: line }
                         GridLayout {
@@ -673,6 +684,7 @@ ApplicationWindow {
                         }
                         Text { id: spvRescanResult; color: muted; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Item { Layout.fillHeight: true }
+                    }
                     }
                 }
             }
