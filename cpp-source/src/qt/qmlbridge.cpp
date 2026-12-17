@@ -245,6 +245,14 @@ QString QmlWalletBridge::requestSPVRescan()
     if (!fSPV) return QString("Not in SPV mode");
     if (!pindexGenesisBlock) return QString("Genesis block not ready");
 
+    int nPeers = 0;
+    {
+        LOCK(cs_vNodes);
+        nPeers = (int)vNodes.size();
+    }
+    if (nPeers == 0)
+        return QString("No connected peers - cannot rescan yet");
+
     // Experimental true SPV rescan: reset SPV header chain to genesis and re-request filtered blocks.
     {
         LOCK(cs_main);
@@ -276,7 +284,6 @@ QString QmlWalletBridge::requestSPVRescan()
             n++;
         }
     }
-    if (n == 0) return QString("SPV index reset; no connected peers yet");
     return QString("SPV rescan started from genesis (%1 peer(s))").arg(n);
 }
 
