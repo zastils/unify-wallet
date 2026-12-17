@@ -858,7 +858,13 @@ bool AppInit2(boost::thread_group& threadGroup)
 
     // ********************************************************* Step 7: load block chain
 
+    extern bool fSPV;
     fReindex = GetBoolArg("-reindex");
+    fSPV = GetBoolArg("-spv", true); // experimental SPV test build: on by default
+    if (fSPV) {
+        printf("SPV mode enabled (experimental): downloading headers/filtered blocks only, staking disabled\n");
+        SoftSetBoolArg("-staking", false);
+    }
 
     // Upgrading to 0.8; hard-link the old blknnnn.dat files into /blocks/
     boost::filesystem::path blocksDir = GetDataDir() / "blocks";
