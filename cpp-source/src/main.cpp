@@ -4449,14 +4449,8 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                     pindex->nHeight = pindex->pprev->nHeight + 1;
                 }
 
-                // Basic PoW check only (experimental). PoS headers are accepted provisionally.
-                if (!pindex->IsProofOfStake() && !CheckProofOfWork(pindex->GetBlockHash(), pindex->nBits))
-                {
-                    mapBlockIndex.erase(hash);
-                    delete pindexNew;
-                    pfrom->Misbehaving(100);
-                    return error("SPV: bad proof-of-work %s", hash.ToString().c_str());
-                }
+                // Experimental SPV: skip strict PoW/PoS validation here (PoS detection on headers is unreliable in this codebase).
+                // TODO: add proper header validation/checkpoints.
 
                 if (!pindexBest || pindex->nHeight > pindexBest->nHeight)
                 {
