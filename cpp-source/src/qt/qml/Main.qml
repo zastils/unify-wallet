@@ -246,6 +246,10 @@ ApplicationWindow {
                     Text { text: ["Overview","Send","Receive","Transactions","Network"][currentPage]; color: textColor; font.pixelSize: compact ? 20 : 24; font.bold: true }
                     Item { Layout.fillWidth: true }
                     Rectangle {
+                        radius: 999; color: "#2a1a10"; border.color: "#a86a2a"; height: 34; width: spvLbl.implicitWidth + 24
+                        Text { id: spvLbl; anchors.centerIn: parent; text: "SPV (experimental)"; color: "#ffcf8a"; font.pixelSize: 12; font.weight: Font.DemiBold }
+                    }
+                    Rectangle {
                         radius: 999; color: "#102030"; border.color: "#1f5670"; height: 34; width: statusRow.implicitWidth + 24
                         Row { id: statusRow; anchors.centerIn: parent; spacing: 8
                             Rectangle { width: 8; height: 8; radius: 4; color: (client.connections||0) > 0 ? good : warn; anchors.verticalCenter: parent.verticalCenter }
