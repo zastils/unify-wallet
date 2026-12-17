@@ -3965,23 +3965,25 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
     {
         pfrom->SetRecvVersion(min(pfrom->nVersion, PROTOCOL_VERSION));
 
-        if (fSPV && pwalletMain)
+        if (fSPV)
         {
             // Experimental SPV: install a bloom filter for our wallet keys/addresses.
-            LOCK(pwalletMain->cs_wallet);
             CBloomFilter filter(10000, 0.0001, GetRand((uint64_t)-1), BLOOM_UPDATE_P2PUBKEY_ONLY);
             unsigned int nKeys = 0;
-            for (const auto& item : pwalletMain->mapAddressBook)
+            if (pwalletMain)
             {
-                const CTxDestination& dest = item.first;
-                CKeyID keyID;
-                if (CBitcoinAddress(dest).GetKeyID(keyID))
+                LOCK(pwalletMain->cs_wallet);
+                for (const auto& item : pwalletMain->mapAddressBook)
                 {
-                    filter.insert(std::vector<unsigned char>(keyID.begin(), keyID.end()));
-                    nKeys++;
+                    const CTxDestination& dest = item.first;
+                    CKeyID keyID;
+                    if (CBitcoinAddress(dest).GetKeyID(keyID))
+                    {
+                        filter.insert(std::vector<unsigned char>(keyID.begin(), keyID.end()));
+                        nKeys++;
+                    }
                 }
             }
-            // (keystore key enumeration omitted in PoC; address-book keys are covered above)
             {
                 LOCK(pfrom->cs_filter);
                 delete pfrom->pfilter;
