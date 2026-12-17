@@ -124,6 +124,7 @@ extern bool fImporting;
 extern bool fReindex;
 extern bool fSPV;
 void SaveSPVHeaders();
+void SaveSPVHeaders(bool force);
 bool LoadSPVHeaders();
 void ResetSPVChainToGenesis();
 extern bool fBenchmark;

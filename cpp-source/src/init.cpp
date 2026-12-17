@@ -107,7 +107,7 @@ void Shutdown()
     if (pwalletMain)
         bitdb.Flush(false);
     GenerateBitcoins(false, NULL);
-    if (fSPV) SaveSPVHeaders();
+    if (fSPV) SaveSPVHeaders(true);
     StopNode();
     {
         LOCK(cs_main);

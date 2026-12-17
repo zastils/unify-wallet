@@ -242,6 +242,7 @@ bool QmlWalletBridge::spvMode() const
 QString QmlWalletBridge::spvDebug() const
 {
     extern bool fSPV;
+    SaveSPVHeaders(false);
     extern int nSPVInv, nSPVMerkle, nSPVHeaders, nSPVTx;
     extern std::string strSPVStatus;
     if (!fSPV) return QString("SPV off");

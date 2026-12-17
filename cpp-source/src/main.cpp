@@ -63,15 +63,23 @@ int nSPVMerkle = 0;
 int nSPVHeaders = 0;
 int nSPVTx = 0;
 std::string strSPVStatus = "idle";
+static bool fSPVHeadersDirty = false;
+static int64 nLastSPVSave = 0;
 
 static boost::filesystem::path SPVHeadersPath()
 {
     return GetDataDir() / "spvheaders.dat";
 }
 
-void SaveSPVHeaders()
+void SaveSPVHeaders(bool force)
 {
     if (!fSPV || !pindexGenesisBlock) return;
+    int64 now = GetTime();
+    if (!force)
+    {
+        if (!fSPVHeadersDirty) return;
+        if (now - nLastSPVSave < 60) return;
+    }
     std::vector<CBlockHeader> v;
     std::vector<std::pair<uint256,uint256> > vTxBlock;
     {
@@ -97,9 +105,12 @@ void SaveSPVHeaders()
             file << vTxBlock;
         }
         boost::filesystem::rename(tmp, path);
+        fSPVHeadersDirty = false;
+        nLastSPVSave = now;
         printf("SPV: saved %u headers, %u tx mappings to %s\n", (unsigned)v.size(), (unsigned)vTxBlock.size(), path.string().c_str());
     } catch (...) { }
 }
+void SaveSPVHeaders() { SaveSPVHeaders(false); }
 
 bool LoadSPVHeaders()
 {
@@ -4524,12 +4535,11 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
         }
         nSPVMerkle++;
         strSPVStatus = "merkleblock";
+        fSPVHeadersDirty = true;
         if (fSPV && (nSPVMerkle % 100 == 0)) {
             CBlockIndex* pStart = pindexBest ? pindexBest : pindexGenesisBlock;
             if (pStart) pfrom->PushGetBlocks(pStart, uint256(0));
         }
-        if (fSPV && (nSPVMerkle % 1000 == 0))
-            SaveSPVHeaders();
         if (fDebugNet)
             printf("SPV: merkleblock %s matched=%" PRIszu "\n", hash.ToString().c_str(), vMatch.size());
     }
