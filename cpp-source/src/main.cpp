@@ -4493,6 +4493,7 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
 
     else if (strCommand == "merkleblock" && fSPV && !fImporting && !fReindex)
     {
+      try {
         CMerkleBlock merkle;
         vRecv >> merkle;
 
@@ -4570,6 +4571,13 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
         }
         if (fDebugNet)
             printf("SPV: merkleblock %s matched=%" PRIszu "\n", hash.ToString().c_str(), vMatch.size());
+      } catch (std::exception& e) {
+        strSPVStatus = std::string("merkle err: ") + e.what();
+        printf("SPV: merkleblock handler exception: %s\n", e.what());
+      } catch (...) {
+        strSPVStatus = "merkle err";
+        printf("SPV: merkleblock handler unknown exception\n");
+      }
     }
 
     else if (strCommand == "getaddr")
