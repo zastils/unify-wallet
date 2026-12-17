@@ -39,6 +39,7 @@ public:
     Q_INVOKABLE QString aboutText() const;
     Q_INVOKABLE QString executeRpc(const QString &command);
     Q_INVOKABLE QString requestSPVRescan();
+    Q_INVOKABLE QString importWalletFile(const QString &sourcePath);
     Q_INVOKABLE QString addNode(const QString &node);
     Q_INVOKABLE QString spvDebug() const;
     Q_PROPERTY(bool spvMode READ spvMode CONSTANT)

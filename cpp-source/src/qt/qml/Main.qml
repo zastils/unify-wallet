@@ -684,6 +684,32 @@ ApplicationWindow {
                         }
                         Text { id: spvRescanResult; color: muted; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         TextEdit { id: spvDbg; visible: wallet.spvMode; color: "#8fd3ee"; font.pixelSize: 11; wrapMode: TextEdit.Wrap; Layout.fillWidth: true; readOnly: true; selectByMouse: true; selectionColor: "#2c7ea2" }
+
+                        Rectangle { Layout.fillWidth: true; height: 1; color: "#22344a"; Layout.topMargin: 8; Layout.bottomMargin: 8 }
+                        Text { text: "Import wallet.dat (copy from phone storage)"; color: fg; font.pixelSize: 14; font.bold: true }
+                        TextField {
+                            id: importPathField
+                            Layout.fillWidth: true
+                            placeholderText: "/sdcard/Download/wallet.dat"
+                            text: "/sdcard/Download/wallet.dat"
+                            color: fg
+                            placeholderTextColor: "#6e8aa3"
+                            background: Rectangle { radius: 8; color: "#101a24"; border.color: importPathField.activeFocus ? "#1fb6e6" : "#22344a" }
+                            padding: 10
+                            selectByMouse: true
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 10
+                            Button {
+                                Layout.fillWidth: compact
+                                text: "Import wallet.dat"
+                                padding: 10
+                                background: Rectangle { radius: 8; color: parent.down ? "#203044" : "#182333"; border.color: "#5a3a1f" }
+                                contentItem: Text { text: parent.text; color: "#f2c18a"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; wrapMode: Text.WordWrap }
+                                onClicked: spvRescanResult.text = wallet.importWalletFile(importPathField.text)
+                            }
+                        }
                         Timer { interval: 2000; running: wallet.spvMode; repeat: true; triggeredOnStart: true; onTriggered: spvDbg.text = wallet.spvDebug() }
                         Item { Layout.fillHeight: true }
                     }

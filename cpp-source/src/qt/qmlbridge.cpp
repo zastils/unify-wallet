@@ -18,6 +18,9 @@
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QSortFilterProxyModel>
+#include <QFile>
+#include <QFileInfo>
+#include <QUrl>
 
 static double toCoins(qint64 v) { return (double)v / 100000000.0; }
 
@@ -162,6 +165,26 @@ QString QmlWalletBridge::backupWallet(const QString &path)
     if (ok) setStatus("Wallet backup saved.");
     else setStatus("Backup failed.");
     return ok ? "Wallet backup saved." : "Backup failed.";
+}
+
+QString QmlWalletBridge::importWalletFile(const QString &sourcePath)
+{
+    QString src = sourcePath.trimmed();
+    if (src.startsWith("file://")) src = QUrl(src).toLocalFile();
+    if (src.isEmpty()) return QString("Enter path to wallet.dat");
+    QFileInfo fi(src);
+    if (!fi.exists() || !fi.isFile()) return QString("File not found: %1").arg(src);
+
+    QString dest = QString::fromStdString((GetDataDir() / "wallet.dat").string());
+    QString backup = QString::fromStdString((GetDataDir() / "wallet.dat.before-import.bak").string());
+    if (QFile::exists(backup)) QFile::remove(backup);
+    if (QFile::exists(dest) && !QFile::copy(dest, backup))
+        return QString("Import failed: could not backup current wallet");
+    if (QFile::exists(dest)) QFile::remove(dest);
+    if (!QFile::copy(src, dest))
+        return QString("Import failed: could not copy file (check permissions/path)");
+    QFile::setPermissions(dest, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    return QString("Wallet imported. Close app completely and reopen, then run SPV rescan. Backup: %1").arg(backup);
 }
 
 QString QmlWalletBridge::aboutText() const
