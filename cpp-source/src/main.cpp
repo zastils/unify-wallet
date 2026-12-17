@@ -3994,8 +3994,9 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
             printf("SPV: sent filterload to %s (%u keys)\n", pfrom->addr.ToString().c_str(), nKeys);
 
             // Kick off SPV sync
-            pfrom->PushGetBlocks(pindexBest, uint256(0));
-            printf("SPV: requested block inventory from %s\n", pfrom->addr.ToString().c_str());
+            CBlockIndex* pStart = pindexBest ? pindexBest : pindexGenesisBlock;
+            pfrom->PushGetBlocks(pStart, uint256(0));
+            printf("SPV: requested block inventory from %s (start height %d)\n", pfrom->addr.ToString().c_str(), pStart ? pStart->nHeight : -1);
         }
     }
 
