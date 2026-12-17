@@ -4093,8 +4093,13 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                 printf("  got inventory: %s  %s\n", inv.ToString().c_str(), fAlreadyHave ? "have" : "new");
 
             if (!fAlreadyHave) {
-                if (!fImporting && !fReindex)
+                if (!fImporting && !fReindex) {
                     pfrom->AskFor(inv);
+                    if (fSPV && inv.type == MSG_BLOCK) {
+                        // Experimental SPV: request filtered block immediately
+                        pfrom->PushMessage("getdata", std::vector<CInv>(1, CInv(MSG_FILTERED_BLOCK, inv.hash)));
+                    }
+                }
             } else if (inv.type == MSG_BLOCK && mapOrphanBlocks.count(inv.hash)) {
                 pfrom->PushGetBlocks(pindexBest, GetOrphanRoot(mapOrphanBlocks[inv.hash]));
             } else if (nInv == nLastBlock) {
