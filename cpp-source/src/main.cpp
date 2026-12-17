@@ -3988,6 +3988,10 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
             }
             pfrom->PushMessage("filterload", filter);
             printf("SPV: sent filterload to %s (%u keys)\n", pfrom->addr.ToString().c_str(), nKeys);
+
+            // Kick off SPV sync
+            pfrom->PushGetBlocks(pindexBest, uint256(0));
+            printf("SPV: requested block inventory from %s\n", pfrom->addr.ToString().c_str());
         }
     }
 
@@ -4320,6 +4324,51 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
         if (state.IsInvalid(nDoS))
             if (nDoS > 0)
                 pfrom->Misbehaving(nDoS);
+    }
+
+    else if (strCommand == "headers" && fSPV && !fImporting && !fReindex)
+    {
+        std::vector<CBlockHeader> vHeaders;
+        vRecv >> vHeaders;
+        if (fDebugNet)
+            printf("SPV: received %u headers\n", (unsigned)vHeaders.size());
+
+        LOCK(cs_main);
+        for (const CBlockHeader& header : vHeaders)
+        {
+            uint256 hash = header.GetHash();
+            if (mapBlockIndex.count(hash)) continue;
+
+            map<uint256, CBlockIndex*>::iterator miPrev = mapBlockIndex.find(header.hashPrevBlock);
+            if (miPrev == mapBlockIndex.end())
+                continue; // need previous; wait for next batch
+
+            CBlockIndex* pindexNew = new CBlockIndex();
+            CBlockIndex* &pindex = mapBlockIndex[hash];
+            pindex = pindexNew;
+            pindex->phashBlock = &mapBlockIndex.find(hash)->first;
+            pindex->nVersion = header.nVersion;
+            pindex->hashMerkleRoot = header.hashMerkleRoot;
+            pindex->nTime = header.nTime;
+            pindex->nBits = header.nBits;
+            pindex->nNonce = header.nNonce;
+            pindex->pprev = (*miPrev).second;
+            pindex->nHeight = pindex->pprev->nHeight + 1;
+
+            if (!pindexBest || pindex->nHeight > pindexBest->nHeight)
+            {
+                pindexBest = pindex;
+                hashBestChain = pindex->GetBlockHash();
+                nBestHeight = pindexBest->nHeight;
+                nTimeBestReceived = GetTime();
+            }
+        }
+
+        // Request more headers / filtered blocks for recent range
+        if (!vHeaders.empty() && pindexBest)
+        {
+            pfrom->PushGetBlocks(pindexBest, uint256(0));
+        }
     }
 
     else if (strCommand == "merkleblock" && fSPV && !fImporting && !fReindex)
