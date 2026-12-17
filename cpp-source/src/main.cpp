@@ -4556,8 +4556,10 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
         }
         nSPVMerkle++;
         strSPVStatus = "merkleblock";
-        if (fSPV && (nSPVMerkle % 200 == 0) && pindexBest)
-            pfrom->PushGetBlocks(pindexBest, uint256(0));
+        if (fSPV && (nSPVMerkle % 100 == 0)) {
+            CBlockIndex* pStart = pindexBest ? pindexBest : pindexGenesisBlock;
+            if (pStart) pfrom->PushGetBlocks(pStart, uint256(0));
+        }
         if (fDebugNet)
             printf("SPV: merkleblock %s matched=%" PRIszu "\n", hash.ToString().c_str(), vMatch.size());
     }
