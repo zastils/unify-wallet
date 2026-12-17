@@ -3681,6 +3681,8 @@ bool static AlreadyHave(const CInv& inv)
     case MSG_FILTERED_BLOCK:
         return mapBlockIndex.count(inv.hash) ||
                mapOrphanBlocks.count(inv.hash);
+    case MSG_FILTERED_BLOCK:
+        return fSPV ? (mapBlockIndex.count(inv.hash) || mapOrphanBlocks.count(inv.hash)) : true;
     }
     // Don't know what it is, just say we already got one
     return true;
@@ -4484,6 +4486,82 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
             printf("SPV: merkleblock %s matched=%" PRIszu "\n", hash.ToString().c_str(), vMatch.size());
     }
 
+
+    else if (strCommand == "merkleblock" && fSPV && !fImporting && !fReindex)
+    {
+        CMerkleBlock merkle;
+        vRecv >> merkle;
+
+        uint256 hash = merkle.header.GetHash();
+        CInv inv(MSG_FILTERED_BLOCK, hash);
+        pfrom->AddInventoryKnown(inv);
+
+        std::vector<uint256> vMatch;
+        uint256 merkleRoot = merkle.txn.ExtractMatches(vMatch);
+        if (merkleRoot != merkle.header.hashMerkleRoot)
+        {
+            pfrom->Misbehaving(100);
+            return error("SPV: merkleblock merkle root mismatch %s", hash.ToString().c_str());
+        }
+
+        {
+            LOCK(cs_main);
+            mapAlreadyAskedFor.erase(inv);
+            if (!mapBlockIndex.count(hash))
+            {
+                CBlockIndex* pindexNew = new CBlockIndex();
+                if (!pindexNew) return error("SPV: new CBlockIndex failed");
+                CBlockIndex* &pindex = mapBlockIndex[hash];
+                pindex = pindexNew;
+                pindex->phashBlock = &mapBlockIndex.find(hash)->first;
+                pindex->nVersion = merkle.header.nVersion;
+                pindex->hashMerkleRoot = merkle.header.hashMerkleRoot;
+                pindex->nTime = merkle.header.nTime;
+                pindex->nBits = merkle.header.nBits;
+                pindex->nNonce = merkle.header.nNonce;
+
+                map<uint256, CBlockIndex*>::iterator miPrev = mapBlockIndex.find(merkle.header.hashPrevBlock);
+                if (miPrev != mapBlockIndex.end())
+                {
+                    pindex->pprev = (*miPrev).second;
+                    pindex->nHeight = pindex->pprev->nHeight + 1;
+                }
+
+                // Experimental SPV: skip strict PoW/PoS validation here.
+
+                if (!pindexBest || pindex->nHeight > pindexBest->nHeight)
+                {
+                    pindexBest = pindex;
+                    hashBestChain = pindex->GetBlockHash();
+                    nBestHeight = pindexBest->nHeight;
+                    nTimeBestReceived = GetTime();
+                }
+            }
+        }
+
+        // Matched txs are sent by peer as separate "tx" messages; wallet will process them.
+        {
+            LOCK(cs_spvtx);
+            for (const uint256& txh : vMatch)
+                mapSPVTxBlock[txh] = hash;
+        }
+        if (pwalletMain)
+        {
+            LOCK(pwalletMain->cs_wallet);
+            for (const uint256& txh : vMatch)
+            {
+                std::map<uint256, CWalletTx>::iterator itw = pwalletMain->mapWallet.find(txh);
+                if (itw != pwalletMain->mapWallet.end())
+                    itw->second.hashBlock = hash;
+            }
+        }
+        nSPVMerkle++;
+        strSPVStatus = "merkleblock";
+        if (fSPV && (nSPVMerkle % 200 == 0) && pindexBest)
+            pfrom->PushGetBlocks(pindexBest, uint256(0));
+        if (fDebugNet)
+            printf("SPV: merkleblock %s matched=%" PRIszu "\n", hash.ToString().c_str(), vMatch.size());
+    }
 
     else if (strCommand == "getaddr")
     {
