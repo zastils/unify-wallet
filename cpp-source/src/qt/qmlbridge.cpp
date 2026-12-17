@@ -237,6 +237,18 @@ bool QmlWalletBridge::spvMode() const
     return fSPV;
 }
 
+QString QmlWalletBridge::addNode(const QString &node)
+{
+    std::string s = node.trimmed().toStdString();
+    if (s.empty()) return QString("Enter an IP:port");
+    // Try to connect directly
+    CAddress addr;
+    CNode* pnode = ConnectNode(addr, s.c_str());
+    if (pnode)
+        return QString("Connecting to %1").arg(node.trimmed());
+    return QString("Failed to start connection to %1").arg(node.trimmed());
+}
+
 QString QmlWalletBridge::requestSPVRescan()
 {
     extern bool fSPV;

@@ -636,16 +636,42 @@ ApplicationWindow {
                                 onClicked: wallet.lock()
                             }
                         }
-                        Button {
-                            visible: wallet.spvMode
-                            Layout.fillWidth: compact
-                            text: "SPV rescan (request blocks from peers)"
+                        Text { text: "Manual node"; color: muted; font.pixelSize: 13 }
+                        TextField {
+                            id: nodeField
+                            Layout.fillWidth: true
+                            text: "62.83.182.165:18649"
+                            placeholderText: "IP:port"
+                            placeholderTextColor: "#6f7f92"
+                            color: "#eaf4ff"
+                            selectionColor: "#1fb6e6"
+                            selectedTextColor: "#06131a"
+                            background: Rectangle { radius: 8; color: "#101a24"; border.color: nodeField.activeFocus ? "#1fb6e6" : "#22344a" }
                             padding: 10
-                            background: Rectangle { radius: 8; color: parent.down ? "#203044" : "#182333"; border.color: "#1f5670" }
-                            contentItem: Text { text: parent.text; color: "#d7effb"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; wrapMode: Text.WordWrap }
-                            onClicked: spvRescanResult.text = wallet.requestSPVRescan()
+                            selectByMouse: true
                         }
-                        Text { id: spvRescanResult; visible: wallet.spvMode; color: muted; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 10
+                            Button {
+                                Layout.fillWidth: compact
+                                text: "Add/connect node"
+                                padding: 10
+                                background: Rectangle { radius: 8; color: parent.down ? "#1796bf" : "#1fb6e6" }
+                                contentItem: Text { text: parent.text; color: "#06131a"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                onClicked: spvRescanResult.text = wallet.addNode(nodeField.text)
+                            }
+                            Button {
+                                visible: wallet.spvMode
+                                Layout.fillWidth: compact
+                                text: "SPV rescan"
+                                padding: 10
+                                background: Rectangle { radius: 8; color: parent.down ? "#203044" : "#182333"; border.color: "#1f5670" }
+                                contentItem: Text { text: parent.text; color: "#d7effb"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; wrapMode: Text.WordWrap }
+                                onClicked: spvRescanResult.text = wallet.requestSPVRescan()
+                            }
+                        }
+                        Text { id: spvRescanResult; color: muted; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Item { Layout.fillHeight: true }
                     }
                 }
