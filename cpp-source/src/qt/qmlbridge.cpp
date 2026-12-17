@@ -1,6 +1,8 @@
 #include "qmlbridge.h"
 #include "net.h"
 #include "main.h"
+#include "bloom.h"
+#include "wallet.h"
 #include "clientmodel.h"
 #include "walletmodel.h"
 #include "addresstablemodel.h"
@@ -294,16 +296,34 @@ QString QmlWalletBridge::requestSPVRescan()
         mapSPVTxBlock.clear();
     }
 
+    // Rebuild and resend bloom filter with wallet keys
+    CBloomFilter filter(10000, 0.0001, GetRand((uint64_t)-1), BLOOM_UPDATE_P2PUBKEY_ONLY);
+    unsigned int nKeys = 0;
+    if (pwalletMain)
+    {
+        LOCK(pwalletMain->cs_wallet);
+        std::set<CKeyID> setKeys;
+        pwalletMain->GetKeys(setKeys);
+        for (const CKeyID& keyID : setKeys) { filter.insert(std::vector<unsigned char>(keyID.begin(), keyID.end())); nKeys++; }
+    }
+
     int n = 0;
     {
         LOCK(cs_vNodes);
         for (CNode* pnode : vNodes)
         {
+            {
+                LOCK(pnode->cs_filter);
+                delete pnode->pfilter;
+                pnode->pfilter = new CBloomFilter(filter);
+                pnode->fRelayTxes = true;
+            }
+            pnode->PushMessage("filterload", filter);
             pnode->PushGetBlocks(pindexGenesisBlock, uint256(0));
             n++;
         }
     }
-    return QString("SPV rescan requested from genesis (%1 peer(s))").arg(n);
+    return QString("SPV rescan requested from genesis (%1 peer(s), %2 keys)").arg(n).arg(nKeys);
 }
 
 void QmlClientBridge::setClientModel(ClientModel *m)

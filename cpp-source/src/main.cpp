@@ -3980,6 +3980,14 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
             if (pwalletMain)
             {
                 LOCK(pwalletMain->cs_wallet);
+                std::set<CKeyID> setKeys;
+                pwalletMain->GetKeys(setKeys);
+                for (const CKeyID& keyID : setKeys)
+                {
+                    filter.insert(std::vector<unsigned char>(keyID.begin(), keyID.end()));
+                    nKeys++;
+                }
+                // also include address book destinations
                 for (const auto& item : pwalletMain->mapAddressBook)
                 {
                     const CTxDestination& dest = item.first;
@@ -3998,12 +4006,12 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                 pfrom->fRelayTxes = true;
             }
             pfrom->PushMessage("filterload", filter);
+            strSPVStatus = std::string("sent filterload+getblocks keys=") + std::to_string(nKeys);
             printf("SPV: sent filterload to %s (%u keys)\n", pfrom->addr.ToString().c_str(), nKeys);
 
             // Kick off SPV sync
             CBlockIndex* pStart = pindexBest ? pindexBest : pindexGenesisBlock;
             pfrom->PushGetBlocks(pStart, uint256(0));
-            strSPVStatus = "sent filterload+getblocks";
             printf("SPV: requested block inventory from %s (start height %d)\n", pfrom->addr.ToString().c_str(), pStart ? pStart->nHeight : -1);
         }
     }
@@ -4460,6 +4468,12 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                     nBestHeight = pindexBest->nHeight;
                     nTimeBestReceived = GetTime();
                 }
+                if (pblocktree)
+                    pblocktree->WriteBlockIndex(CDiskBlockIndex(pindex));
+            }
+            else
+            {
+                // already known; still ensure best pointers are sane
             }
         }
 
@@ -4535,6 +4549,12 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                     nBestHeight = pindexBest->nHeight;
                     nTimeBestReceived = GetTime();
                 }
+                if (pblocktree)
+                    pblocktree->WriteBlockIndex(CDiskBlockIndex(pindex));
+            }
+            else
+            {
+                // already known; still ensure best pointers are sane
             }
         }
 
