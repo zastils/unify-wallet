@@ -4399,14 +4399,32 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
 
         bool fMissingInputs = false;
         CValidationState state;
-        if (tx.AcceptToMemoryPool(state, true, true, &fMissingInputs))
+        if (fSPV)
+        {
+            nSPVTx++;
+            strSPVStatus = "tx";
+            if (pwalletMain)
+            {
+                pwalletMain->AddToWalletIfInvolvingMe(tx.GetHash(), tx, NULL, true, false);
+                LOCK(pwalletMain->cs_wallet);
+                std::map<uint256, CWalletTx>::iterator itw = pwalletMain->mapWallet.find(tx.GetHash());
+                if (itw != pwalletMain->mapWallet.end())
+                {
+                    LOCK(cs_spvtx);
+                    std::map<uint256,uint256>::iterator mi = mapSPVTxBlock.find(tx.GetHash());
+                    if (mi != mapSPVTxBlock.end())
+                        itw->second.hashBlock = mi->second;
+                }
+            }
+        }
+        else if (tx.AcceptToMemoryPool(state, true, true, &fMissingInputs))
         {
             RelayTransaction(tx, inv.hash);
             mapAlreadyAskedFor.erase(inv);
             vWorkQueue.push_back(inv.hash);
             vEraseQueue.push_back(inv.hash);
 
-            printf("AcceptToMemoryPool: %s %s : accepted %s (poolsz %" PRIszu")\n",
+            printf("AcceptToMemoryPool: %s %s : accepted %s (poolsz %" PRIszu ")\n",
                 pfrom->addr.ToString().c_str(), pfrom->cleanSubVer.c_str(),
                 tx.GetHash().ToString().c_str(),
                 mempool.mapTx.size());
@@ -4457,7 +4475,7 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                 printf("mapOrphan overflow, removed %u tx\n", nEvicted);
         }
         int nDoS = 0;
-        if (state.IsInvalid(nDoS))
+        if (!fSPV && state.IsInvalid(nDoS))
         {
             printf("%s from %s %s was not accepted into the memory pool\n", tx.GetHash().ToString().c_str(),
                 pfrom->addr.ToString().c_str(), pfrom->cleanSubVer.c_str());
