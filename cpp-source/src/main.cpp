@@ -73,6 +73,7 @@ void SaveSPVHeaders()
 {
     if (!fSPV || !pindexGenesisBlock) return;
     std::vector<CBlockHeader> v;
+    std::vector<std::pair<uint256,uint256> > vTxBlock;
     {
         LOCK(cs_main);
         if (!pindexBest) return;
@@ -80,6 +81,10 @@ void SaveSPVHeaders()
         while (p && p != pindexGenesisBlock) { v.push_back(p->GetBlockHeader()); p = p->pprev; }
     }
     std::reverse(v.begin(), v.end());
+    {
+        LOCK(cs_spvtx);
+        vTxBlock.assign(mapSPVTxBlock.begin(), mapSPVTxBlock.end());
+    }
     try {
         boost::filesystem::path path = SPVHeadersPath();
         boost::filesystem::path tmp(path.string() + ".tmp");
@@ -87,11 +92,12 @@ void SaveSPVHeaders()
         if (!f) return;
         {
             CAutoFile file(f, SER_DISK, CLIENT_VERSION);
-            file << std::string("UNIFYSPV1");
+            file << std::string("UNIFYSPV2");
             file << v;
+            file << vTxBlock;
         }
         boost::filesystem::rename(tmp, path);
-        printf("SPV: saved %u headers to %s\n", (unsigned)v.size(), path.string().c_str());
+        printf("SPV: saved %u headers, %u tx mappings to %s\n", (unsigned)v.size(), (unsigned)vTxBlock.size(), path.string().c_str());
     } catch (...) { }
 }
 
@@ -105,8 +111,12 @@ bool LoadSPVHeaders()
         if (!f) return false;
         CAutoFile file(f, SER_DISK, CLIENT_VERSION);
         std::string magic; std::vector<CBlockHeader> v;
-        file >> magic; if (magic != "UNIFYSPV1") return false;
+        std::vector<std::pair<uint256,uint256> > vTxBlock;
+        file >> magic;
+        if (magic != "UNIFYSPV1" && magic != "UNIFYSPV2") return false;
         file >> v;
+        if (magic == "UNIFYSPV2")
+            file >> vTxBlock;
         LOCK(cs_main);
         for (const CBlockHeader& h : v)
         {
@@ -133,9 +143,75 @@ bool LoadSPVHeaders()
                 nTimeBestReceived = GetTime();
             }
         }
-        printf("SPV: loaded %u headers, best=%d\n", (unsigned)v.size(), nBestHeight);
+        {
+            LOCK(cs_spvtx);
+            for (const auto &kv : vTxBlock)
+                mapSPVTxBlock[kv.first] = kv.second;
+        }
+        // Re-link wallet txs to known blocks for confirmations
+        if (pwalletMain)
+        {
+            std::map<uint256,uint256> txBlockCopy;
+            {
+                LOCK(cs_spvtx);
+                txBlockCopy = mapSPVTxBlock;
+            }
+            LOCK(pwalletMain->cs_wallet);
+            for (auto &it : pwalletMain->mapWallet)
+            {
+                if (it.second.hashBlock != 0) continue;
+                std::map<uint256,uint256>::iterator mi = txBlockCopy.find(it.first);
+                if (mi != txBlockCopy.end())
+                    it.second.hashBlock = mi->second;
+            }
+        }
+        printf("SPV: loaded %u headers, %u tx mappings, best=%d\n", (unsigned)v.size(), (unsigned)vTxBlock.size(), nBestHeight);
         return true;
     } catch (...) { return false; }
+}
+
+void ResetSPVChainToGenesis()
+{
+    if (!fSPV) return;
+    LOCK(cs_main);
+    // keep only genesis
+    std::vector<CBlockIndex*> toDelete;
+    for (auto &kv : mapBlockIndex)
+    {
+        CBlockIndex* p = kv.second;
+        if (p && p != pindexGenesisBlock)
+            toDelete.push_back(p);
+    }
+    // erase non-genesis entries
+    for (auto it = mapBlockIndex.begin(); it != mapBlockIndex.end(); )
+    {
+        if (it->second && it->second != pindexGenesisBlock)
+            it = mapBlockIndex.erase(it);
+        else
+            ++it;
+    }
+    for (CBlockIndex* p : toDelete)
+        delete p;
+    pindexBest = pindexGenesisBlock;
+    hashBestChain = pindexGenesisBlock ? pindexGenesisBlock->GetBlockHash() : 0;
+    nBestHeight = pindexGenesisBlock ? pindexGenesisBlock->nHeight : -1;
+    nTimeBestReceived = GetTime();
+    setBlockIndexValid.clear();
+    if (pindexGenesisBlock) setBlockIndexValid.insert(pindexGenesisBlock);
+    {
+        // clear limitedmap (no clear() method)
+        std::vector<CInv> vInvs;
+        for (limitedmap<CInv,int64>::const_iterator it = mapAlreadyAskedFor.begin(); it != mapAlreadyAskedFor.end(); ++it)
+            vInvs.push_back(it->first);
+        for (const CInv &inv : vInvs)
+            mapAlreadyAskedFor.erase(inv);
+    }
+    nSPVMerkle = 0;
+    nSPVHeaders = 0;
+    nSPVInv = 0;
+    strSPVStatus = "rescan reset to genesis";
+    try { boost::filesystem::remove(SPVHeadersPath()); } catch (...) { }
+    printf("SPV: reset header chain to genesis\n");
 }
 bool fBenchmark = false;
 bool fTxIndex = false;

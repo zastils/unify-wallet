@@ -285,16 +285,19 @@ QString QmlWalletBridge::requestSPVRescan()
         LOCK(cs_vNodes);
         nPeers = (int)vNodes.size();
     }
-    if (nPeers == 0)
-        return QString("No connected peers - cannot rescan yet");
 
-    // Safe SPV rescan: ask peers to re-send inventory from genesis.
-    // (Full index reset was too unsafe in this codebase.)
+    // True SPV rescan: reset header chain to genesis so merkleblocks are requested again.
     {
         LOCK(cs_spvtx);
-        extern std::map<uint256, uint256> mapSPVTxBlock;
         mapSPVTxBlock.clear();
     }
+    if (pwalletMain)
+    {
+        LOCK(pwalletMain->cs_wallet);
+        for (auto &it : pwalletMain->mapWallet)
+            it.second.hashBlock = 0;
+    }
+    ResetSPVChainToGenesis();
 
     // Rebuild and resend bloom filter with wallet keys
     CBloomFilter filter(10000, 0.0001, GetRand((uint64_t)-1), BLOOM_UPDATE_P2PUBKEY_ONLY);
@@ -305,6 +308,15 @@ QString QmlWalletBridge::requestSPVRescan()
         std::set<CKeyID> setKeys;
         pwalletMain->GetKeys(setKeys);
         for (const CKeyID& keyID : setKeys) { filter.insert(std::vector<unsigned char>(keyID.begin(), keyID.end())); nKeys++; }
+        for (const auto& item : pwalletMain->mapAddressBook)
+        {
+            CKeyID keyID;
+            if (CBitcoinAddress(item.first).GetKeyID(keyID))
+            {
+                filter.insert(std::vector<unsigned char>(keyID.begin(), keyID.end()));
+                nKeys++;
+            }
+        }
     }
 
     int n = 0;
@@ -323,7 +335,7 @@ QString QmlWalletBridge::requestSPVRescan()
             n++;
         }
     }
-    return QString("SPV rescan requested from genesis (%1 peer(s), %2 keys)").arg(n).arg(nKeys);
+    return QString("SPV rescan started from genesis (%1 peer(s), %2 keys). Sync will re-download merkleblocks.").arg(n).arg(nKeys);
 }
 
 void QmlClientBridge::setClientModel(ClientModel *m)

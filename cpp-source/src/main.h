@@ -125,6 +125,7 @@ extern bool fReindex;
 extern bool fSPV;
 void SaveSPVHeaders();
 bool LoadSPVHeaders();
+void ResetSPVChainToGenesis();
 extern bool fBenchmark;
 extern int nScriptCheckThreads;
 extern bool fTxIndex;
