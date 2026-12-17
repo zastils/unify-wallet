@@ -107,6 +107,7 @@ void Shutdown()
     if (pwalletMain)
         bitdb.Flush(false);
     GenerateBitcoins(false, NULL);
+    if (fSPV) SaveSPVHeaders();
     StopNode();
     {
         LOCK(cs_main);
@@ -935,6 +936,7 @@ bool AppInit2(boost::thread_group& threadGroup)
                     strLoadError = _("Error loading block database");
                     break;
                 }
+                if (fSPV) LoadSPVHeaders();
 
                 // If the loaded chain has a wrong genesis, bail out immediately
                 // (we're likely using a testnet datadir, or the other way around).
