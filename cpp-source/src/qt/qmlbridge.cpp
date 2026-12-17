@@ -289,12 +289,17 @@ QString QmlWalletBridge::addNode(const QString &node)
 {
     std::string s = node.trimmed().toStdString();
     if (s.empty()) return QString("Enter an IP:port");
-    // Try to connect directly
+    // Add as persistent addnode + try immediate connect
+    {
+        LOCK(cs_vAddedNodes);
+        if (std::find(vAddedNodes.begin(), vAddedNodes.end(), s) == vAddedNodes.end())
+            vAddedNodes.push_back(s);
+    }
     CAddress addr;
     CNode* pnode = ConnectNode(addr, s.c_str());
     if (pnode)
         return QString("Connecting to %1").arg(node.trimmed());
-    return QString("Failed to start connection to %1").arg(node.trimmed());
+    return QString("Connect requested for %1 (will retry via addnode)").arg(node.trimmed());
 }
 
 QString QmlWalletBridge::requestSPVRescan()
