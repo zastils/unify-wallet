@@ -57,8 +57,6 @@ int nScriptCheckThreads = 0;
 bool fImporting = false;
 bool fReindex = false;
 bool fSPV = false;
-std::map<uint256, uint256> mapSPVTxBlock; // txhash -> blockhash (experimental SPV)
-CCriticalSection cs_spvtx;
 bool fBenchmark = false;
 bool fTxIndex = false;
 unsigned int nCoinCacheSize = 5000;
@@ -4254,27 +4252,6 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                 tx.GetHash().ToString().c_str(),
                 mempool.mapTx.size());
 
-            if (fSPV && pwalletMain)
-            {
-                uint256 hashBlockTx = 0;
-                {
-                    LOCK(cs_spvtx);
-                    std::map<uint256, uint256>::iterator itb = mapSPVTxBlock.find(tx.GetHash());
-                    if (itb != mapSPVTxBlock.end()) hashBlockTx = itb->second;
-                }
-                if (hashBlockTx != 0)
-                {
-                    LOCK2(cs_main, pwalletMain->cs_wallet);
-                    std::map<uint256, CWalletTx>::iterator itw = pwalletMain->mapWallet.find(tx.GetHash());
-                    std::map<uint256, CBlockIndex*>::iterator mi = mapBlockIndex.find(hashBlockTx);
-                    if (itw != pwalletMain->mapWallet.end() && mi != mapBlockIndex.end())
-                    {
-                        itw->second.hashBlock = hashBlockTx;
-                        itw->second.nTimeSmart = mi->second->nTime;
-                    }
-                }
-            }
-
             // Recursively process any orphan transactions that depended on this one
             for (unsigned int i = 0; i < vWorkQueue.size(); i++)
             {
@@ -4463,26 +4440,6 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
         }
 
         // Matched txs are sent by peer as separate "tx" messages; wallet will process them.
-        {
-            LOCK(cs_spvtx);
-            for (const uint256& txh : vMatch)
-                mapSPVTxBlock[txh] = hash;
-        }
-        // If tx is already in wallet, attach block info
-        if (pwalletMain)
-        {
-            LOCK(pwalletMain->cs_wallet);
-            for (const uint256& txh : vMatch)
-            {
-                std::map<uint256, CWalletTx>::iterator itw = pwalletMain->mapWallet.find(txh);
-                if (itw != pwalletMain->mapWallet.end())
-                {
-                    itw->second.hashBlock = hash;
-                    // nTimeSmart is a reasonable fallback
-                    itw->second.nTimeSmart = merkle.header.nTime;
-                }
-            }
-        }
         if (fDebugNet)
             printf("SPV: merkleblock %s matched=%" PRIszu "\n", hash.ToString().c_str(), vMatch.size());
     }
