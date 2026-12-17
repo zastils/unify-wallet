@@ -243,18 +243,6 @@ ApplicationWindow {
                     anchors.fill: parent
                     anchors.leftMargin: compact ? 12 : 28
                     anchors.rightMargin: compact ? 12 : 28
-                    Rectangle {
-                        visible: compact
-                        radius: 10; color: menuTouch.pressed ? "#1a3550" : "#102030"; border.color: "#1f5670"
-                        height: 44; width: 96
-                        Row {
-                            anchors.centerIn: parent
-                            spacing: 8
-                            Text { text: "☰"; color: accent2; font.pixelSize: 18; font.bold: true }
-                            Text { text: "Menu"; color: "#d7effb"; font.pixelSize: 15; font.weight: Font.DemiBold }
-                        }
-                        MouseArea { id: menuTouch; anchors.fill: parent; onClicked: appMenu.popup() }
-                    }
                     Text { text: ["Overview","Send","Receive","Transactions","Network"][currentPage]; color: textColor; font.pixelSize: compact ? 20 : 24; font.bold: true }
                     Item { Layout.fillWidth: true }
                     Rectangle {
