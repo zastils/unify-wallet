@@ -38,6 +38,9 @@ public:
     Q_INVOKABLE QString backupWallet(const QString &path);
     Q_INVOKABLE QString aboutText() const;
     Q_INVOKABLE QString executeRpc(const QString &command);
+    Q_INVOKABLE QString requestSPVRescan();
+    Q_PROPERTY(bool spvMode READ spvMode CONSTANT)
+    bool spvMode() const;
 
 signals:
     void changed();

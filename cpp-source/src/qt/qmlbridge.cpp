@@ -1,4 +1,6 @@
 #include "qmlbridge.h"
+#include "net.h"
+#include "main.h"
 #include "clientmodel.h"
 #include "walletmodel.h"
 #include "addresstablemodel.h"
@@ -226,6 +228,30 @@ QString QmlWalletBridge::executeRpc(const QString &command)
         }
     } catch (std::exception& e) {
         return QString("Error: ") + QString::fromStdString(e.what());
+    }
+}
+
+bool QmlWalletBridge::spvMode() const
+{
+    extern bool fSPV;
+    return fSPV;
+}
+
+QString QmlWalletBridge::requestSPVRescan()
+{
+    extern bool fSPV;
+    if (!fSPV) return QString("Not in SPV mode");
+    {
+        LOCK(cs_vNodes);
+        int n = 0;
+        for (CNode* pnode : vNodes)
+        {
+            if (pindexGenesisBlock)
+                pnode->PushGetBlocks(pindexGenesisBlock, uint256(0));
+            n++;
+        }
+        if (n == 0) return QString("No connected peers");
+        return QString("SPV rescan requested from %1 peer(s)").arg(n);
     }
 }
 
