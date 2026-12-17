@@ -243,6 +243,15 @@ QString QmlWalletBridge::spvDebug() const
     extern int nSPVInv, nSPVMerkle, nSPVHeaders, nSPVTx;
     extern std::string strSPVStatus;
     if (!fSPV) return QString("SPV off");
+    // PoC kick: keep requesting next batches while syncing
+    {
+        LOCK(cs_vNodes);
+        for (CNode* pnode : vNodes)
+        {
+            CBlockIndex* pStart = pindexBest ? pindexBest : pindexGenesisBlock;
+            if (pStart) pnode->PushGetBlocks(pStart, uint256(0));
+        }
+    }
     return QString("SPV on | inv=%1 merkle=%2 headers=%3 tx=%4 | %5 | best=%6")
         .arg(nSPVInv).arg(nSPVMerkle).arg(nSPVHeaders).arg(nSPVTx)
         .arg(QString::fromStdString(strSPVStatus))
