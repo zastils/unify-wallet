@@ -4504,8 +4504,10 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
         uint256 merkleRoot = merkle.txn.ExtractMatches(vMatch);
         if (merkleRoot != merkle.header.hashMerkleRoot)
         {
-            pfrom->Misbehaving(100);
-            return error("SPV: merkleblock merkle root mismatch %s", hash.ToString().c_str());
+            strSPVStatus = "merkle root mismatch";
+            printf("SPV: merkleblock merkle root mismatch %s\n", hash.ToString().c_str());
+            // PoC: don't ban peer for now, just skip
+            return true;
         }
 
         {
