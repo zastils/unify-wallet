@@ -61,8 +61,8 @@ std::map<uint256, uint256> mapSPVTxBlock; // txhash -> blockhash (experimental S
 CCriticalSection cs_spvtx;
 int nSPVInv = 0;
 int nSPVMerkle = 0;
-static std::map<int, CBlockHeader> mapSPVHeadersByHeight;
-static CCriticalSection cs_spvheaders;
+std::map<int, CBlockHeader> mapSPVHeadersByHeight;
+CCriticalSection cs_spvheaders;
 int nSPVHeaders = 0;
 int nSPVTx = 0;
 std::string strSPVStatus = "idle";
@@ -242,15 +242,19 @@ bool LoadSPVHeaders()
             }
             {
                 LOCK(cs_spvheaders);
-                for (const CBlockHeader& h : v)
-                {
-                    // store by best-known height if we can find it
-                }
+                // Store from applied mapBlockIndex (has heights)
                 for (const auto &kv : mapBlockIndex)
                 {
                     CBlockIndex* p = kv.second;
                     if (p && p != pindexGenesisBlock && p->nHeight > 0)
                         mapSPVHeadersByHeight[p->nHeight] = p->GetBlockHeader();
+                }
+                // Also store raw headers by reconstructing height from prev links in-memory map
+                for (const CBlockHeader& h : v)
+                {
+                    auto it = mapBlockIndex.find(h.GetHash());
+                    if (it != mapBlockIndex.end() && it->second && it->second->nHeight > 0)
+                        mapSPVHeadersByHeight[it->second->nHeight] = h;
                 }
             }
             printf("SPV: applied %u headers, best=%d\n", nApplied, nBestHeight);

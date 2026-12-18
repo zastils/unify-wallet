@@ -316,10 +316,17 @@ QString QmlWalletBridge::spvDebug() const
     extern std::string strSPVLoadStatus;
     extern std::map<uint256, uint256> mapSPVTxBlock;
     extern CCriticalSection cs_spvtx;
+    extern std::map<int, CBlockHeader> mapSPVHeadersByHeight;
+    extern CCriticalSection cs_spvheaders;
     int nMapTxBlock = 0;
     {
         LOCK(cs_spvtx);
         nMapTxBlock = (int)mapSPVTxBlock.size();
+    }
+    int nHdrMap = 0;
+    {
+        LOCK(cs_spvheaders);
+        nHdrMap = (int)mapSPVHeadersByHeight.size();
     }
     int nWalletTx = 0, nWalletNoBlock = 0;
     if (pwalletMain) {
@@ -328,7 +335,7 @@ QString QmlWalletBridge::spvDebug() const
         for (const auto &it : pwalletMain->mapWallet)
             if (it.second.hashBlock == 0) nWalletNoBlock++;
     }
-    return QString("SPV on | peers=%1 inv=%2 merkle=%3 headers=%4 tx=%5 | %6 | best=%7 | %8 | %9 | mapTx=%10 wtx=%11 noblk=%12")
+    return QString("SPV on | peers=%1 inv=%2 merkle=%3 headers=%4 tx=%5 | %6 | best=%7 | %8 | %9 | mapTx=%10 wtx=%11 noblk=%12 hdrMap=%13")
         .arg(nPeers).arg(nSPVInv).arg(nSPVMerkle).arg(nSPVHeaders).arg(nSPVTx)
         .arg(QString::fromStdString(strSPVStatus))
         .arg(nBestHeight)
