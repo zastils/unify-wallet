@@ -109,33 +109,21 @@ void SaveSPVHeaders(bool force)
     std::vector<CBlockHeader> v;
     std::vector<std::pair<uint256,uint256> > vTxBlock;
     {
-        LOCK(cs_main);
-        if (pindexBest)
+        LOCK(cs_spvheaders);
+        if (mapSPVHeadersByHeight.empty())
         {
-            LOCK(cs_spvheaders);
-            // refresh from pprev walk
-            for (CBlockIndex* p = pindexBest; p && p != pindexGenesisBlock; )
-            {
-                if (p->nHeight > 0 && mapSPVHeadersByHeight.find(p->nHeight) == mapSPVHeadersByHeight.end())
-                    mapSPVHeadersByHeight[p->nHeight] = p->GetBlockHeader();
-                CBlockIndex* next = p->pprev;
-                if (!next)
-                {
-                    std::map<uint256, CBlockIndex*>::iterator miPrev = mapBlockIndex.find(p->GetBlockHeader().hashPrevBlock);
-                    if (miPrev != mapBlockIndex.end()) next = miPrev->second;
-                }
-                p = next;
-            }
+            // fallback: try to fill from mapBlockIndex once
+            LOCK(cs_main);
             for (const auto &kv : mapBlockIndex)
             {
                 CBlockIndex* p = kv.second;
                 if (!p || p == pindexGenesisBlock || p->nHeight <= 0) continue;
-                if (mapSPVHeadersByHeight.find(p->nHeight) == mapSPVHeadersByHeight.end())
-                    mapSPVHeadersByHeight[p->nHeight] = p->GetBlockHeader();
+                mapSPVHeadersByHeight[p->nHeight] = p->GetBlockHeader();
             }
-            for (auto &kv : mapSPVHeadersByHeight)
-                v.push_back(kv.second);
         }
+        v.reserve(mapSPVHeadersByHeight.size());
+        for (auto &kv : mapSPVHeadersByHeight)
+            v.push_back(kv.second);
     }
     {
         LOCK(cs_spvtx);
@@ -424,10 +412,7 @@ void ResetSPVChainToGenesis()
     nTimeBestReceived = GetTime();
     setBlockIndexValid.clear();
     if (pindexGenesisBlock) setBlockIndexValid.insert(pindexGenesisBlock);
-    {
-        LOCK(cs_spvheaders);
-        mapSPVHeadersByHeight.clear();
-    }
+    // keep mapSPVHeadersByHeight - don't wipe checkpoint data
     {
         // clear limitedmap (no clear() method)
         std::vector<CInv> vInvs;
