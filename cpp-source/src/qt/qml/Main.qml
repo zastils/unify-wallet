@@ -657,6 +657,14 @@ ApplicationWindow {
                             contentItem: Text { text: parent.text; color: "#d7effb"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                             onClicked: backupDialog.open()
                         }
+                        Button {
+                            Layout.fillWidth: compact
+                            text: "Import wallet"
+                            padding: 10
+                            background: Rectangle { radius: 8; color: parent.down ? "#203044" : "#182333"; border.color: "#5a3a1f" }
+                            contentItem: Text { text: parent.text; color: "#f2c18a"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                            onClicked: importDialog.open()
+                        }
                         Text { visible: false; text: "Manual node"; color: muted; font.pixelSize: 13 }
                         TextField {
                             id: nodeField
@@ -962,6 +970,56 @@ ApplicationWindow {
                     background: Rectangle { radius: 8; color: "#182333"; border.color: "#22344a" }
                     contentItem: Text { text: parent.text; color: "#8fd3ee"; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                     onClicked: backupDialog.close()
+                }
+            }
+        }
+    }
+
+    Dialog {
+        id: importDialog
+        title: "Import wallet"
+        palette.window: "#121b26"
+        palette.text: "#e8eef6"
+        palette.button: "#1b2430"
+        palette.buttonText: "#e8eef6"
+        palette.base: "#111821"
+        modal: true
+        anchors.centerIn: parent
+        width: 520
+        background: Rectangle { color: "#121b26"; border.color: "#22344a"; radius: 12 }
+        contentItem: ColumnLayout {
+            spacing: 12
+            width: 480
+            Text { text: "Import wallet.dat from phone storage"; color: "#8fd3ee"; font.pixelSize: 14; font.bold: true }
+            Text { text: "Copy your wallet.dat to Downloads first. After import, close and reopen the app."; color: "#93a7bf"; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+            TextField {
+                id: importPath
+                Layout.fillWidth: true
+                text: "/storage/emulated/0/Download/wallet.dat"
+                placeholderText: "/storage/emulated/0/Download/wallet.dat"
+                placeholderTextColor: "#6f7f92"
+                color: "#8fd3ee"
+                selectionColor: "#1fb6e6"
+                selectedTextColor: "#08111b"
+                background: Rectangle { radius: 8; color: "#101a24"; border.color: importPath.activeFocus ? "#1fb6e6" : "#22344a" }
+                padding: 10
+                selectByMouse: true
+            }
+            RowLayout {
+                spacing: 10
+                Button {
+                    text: "Import"
+                    padding: 10
+                    background: Rectangle { radius: 8; color: parent.down ? "#a85a2a" : "#c96a2f" }
+                    contentItem: Text { text: parent.text; color: "#fff5ec"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                    onClicked: { wallet.importWalletFile(importPath.text); importDialog.close() }
+                }
+                Button {
+                    text: "Cancel"
+                    padding: 10
+                    background: Rectangle { radius: 8; color: "#182333"; border.color: "#22344a" }
+                    contentItem: Text { text: parent.text; color: "#8fd3ee"; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                    onClicked: importDialog.close()
                 }
             }
         }
