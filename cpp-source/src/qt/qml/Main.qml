@@ -137,12 +137,13 @@ ApplicationWindow {
 
                 Repeater {
                     model: [
-                        {label: "Overview", idx: 0},
-                        {label: "Send", idx: 1},
-                        {label: "Receive", idx: 2},
-                        {label: "Transactions", idx: 3},
-                        {label: "Wallet", idx: 4},
-                        {label: "Network", idx: 5}
+                        {label: "Debug", idx: 0},
+                        {label: "Overview", idx: 1},
+                        {label: "Send", idx: 2},
+                        {label: "Receive", idx: 3},
+                        {label: "Transactions", idx: 4},
+                        {label: "Wallet", idx: 5},
+                        {label: "Network", idx: 6}
                     ]
                     delegate: Rectangle {
                         Layout.fillWidth: true
@@ -214,12 +215,13 @@ ApplicationWindow {
                         height: parent.height
                         Repeater {
                             model: [
-                                {label: "Overview", idx: 0},
-                                {label: "Send", idx: 1},
-                                {label: "Receive", idx: 2},
-                                {label: "Transactions", idx: 3},
-                                {label: "Wallet", idx: 4},
-                                {label: "Network", idx: 5}
+                                {label: "Debug", idx: 0},
+                                {label: "Overview", idx: 1},
+                                {label: "Send", idx: 2},
+                                {label: "Receive", idx: 3},
+                                {label: "Transactions", idx: 4},
+                                {label: "Wallet", idx: 5},
+                                {label: "Network", idx: 6}
                             ]
                             delegate: Rectangle {
                                 height: parent.height
@@ -245,7 +247,7 @@ ApplicationWindow {
                     anchors.fill: parent
                     anchors.leftMargin: compact ? 12 : 28
                     anchors.rightMargin: compact ? 12 : 28
-                    Text { text: ["Overview","Send","Receive","Transactions","Wallet","Network"][currentPage]; color: textColor; font.pixelSize: compact ? 20 : 24; font.bold: true }
+                    Text { text: ["Debug","Overview","Send","Receive","Transactions","Wallet","Network"][currentPage]; color: textColor; font.pixelSize: compact ? 20 : 24; font.bold: true }
                     Item { Layout.fillWidth: true }
                     Rectangle {
                         radius: 999; color: "#2a1a10"; border.color: "#a86a2a"; height: 34; width: spvLbl.implicitWidth + 24
@@ -287,6 +289,46 @@ ApplicationWindow {
                 Layout.fillHeight: true
                 Layout.margins: compact ? 10 : 28
                 currentIndex: currentPage
+
+                // Debug
+                Rectangle {
+                    radius: 16; color: panel; border.color: line
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: compact ? 14 : 28
+                        spacing: 14
+                        Text { text: "Debug"; color: "#1fb6e6"; font.pixelSize: 22; font.bold: true }
+                        Rectangle { Layout.fillWidth: true; height: 1; color: line }
+                        Text { text: "Copy this when reporting sync/wallet issues."; color: muted; font.pixelSize: 13; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 220
+                            radius: 10
+                            color: "#101a24"
+                            border.color: "#22344a"
+                            TextEdit {
+                                id: debugCopyText
+                                anchors.fill: parent
+                                anchors.margins: 10
+                                readOnly: true
+                                selectByMouse: true
+                                wrapMode: TextEdit.Wrap
+                                color: "#8fd3ee"
+                                font.pixelSize: 15
+                                text: spvDbg.text
+                            }
+                        }
+                        Button {
+                            Layout.fillWidth: compact
+                            text: "Copy debug info"
+                            padding: 10
+                            background: Rectangle { radius: 8; color: parent.down ? "#1796bf" : "#1fb6e6" }
+                            contentItem: Text { text: parent.text; color: "#06131a"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                            onClicked: { debugCopyText.selectAll(); debugCopyText.copy(); debugCopyText.deselect(); }
+                        }
+                        Item { Layout.fillHeight: true }
+                    }
+                }
 
                 // Overview
                 ColumnLayout {
