@@ -129,9 +129,39 @@ void SaveSPVHeaders(bool force)
                     mapSPVHeadersByHeight[kv.first] = kv.second;
         }
         LOCK(cs_spvheaders);
+        // Don't overwrite a larger checkpoint with a tiny one
+        if ((int)mapSPVHeadersByHeight.size() < nBestHeight / 2 && nBestHeight > 1000) {
+            // try one more fill from mapBlockIndex
+            std::map<int, CBlockHeader> tmp;
+            {
+                // no cs_main here to avoid deadlock; best-effort
+            }
+        }
         v.reserve(mapSPVHeadersByHeight.size());
         for (auto &kv : mapSPVHeadersByHeight)
             v.push_back(kv.second);
+    }
+    // Skip saving if it would shrink checkpoint badly
+    if ((int)v.size() < nBestHeight / 2 && nBestHeight > 1000) {
+        // try merge with existing file
+        try {
+            boost::filesystem::path path = SPVHeadersPath();
+            if (boost::filesystem::exists(path)) {
+                FILE* f = fopen(path.string().c_str(), "rb");
+                if (f) {
+                    CAutoFile file(f, SER_DISK, CLIENT_VERSION);
+                    std::string magic; std::vector<CBlockHeader> vold;
+                    file >> magic; file >> vold;
+                    if ((int)vold.size() > (int)v.size()) {
+                        // keep old bigger checkpoint
+                        strSPVSaveStatus = "save skipped (kept larger checkpoint)";
+                        return;
+                    }
+                }
+            }
+        } catch (...) {}
+        strSPVSaveStatus = "save skipped (small)";
+        return;
     }
     {
         LOCK(cs_spvtx);

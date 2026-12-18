@@ -341,7 +341,7 @@ QString QmlWalletBridge::spvDebug() const
         .arg(nBestHeight)
         .arg(spvSaveStatus())
         .arg(QString::fromStdString(strSPVLoadStatus))
-        .arg(nMapTxBlock).arg(nWalletTx).arg(nWalletNoBlock);
+        .arg(nMapTxBlock).arg(nWalletTx).arg(nWalletNoBlock).arg(nHdrMap);
 }
 
 QString QmlWalletBridge::addNode(const QString &node)
