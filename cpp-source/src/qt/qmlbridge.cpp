@@ -263,6 +263,18 @@ bool QmlWalletBridge::spvMode() const
     return fSPV;
 }
 
+QString QmlWalletBridge::spvSaveStatus() const
+{
+    extern int64 nLastSPVSave;
+    if (nLastSPVSave <= 0) return QString("not saved");
+    int64 secs = GetTime() - nLastSPVSave;
+    if (secs < 60) return QString("saved just now");
+    int mins = (int)(secs / 60);
+    if (mins < 60) return QString("saved %1 min ago").arg(mins);
+    int hrs = mins / 60;
+    return QString("saved %1 hr%2 ago").arg(hrs).arg(hrs == 1 ? "" : "s");
+}
+
 QString QmlWalletBridge::spvDebug() const
 {
     extern bool fSPV;

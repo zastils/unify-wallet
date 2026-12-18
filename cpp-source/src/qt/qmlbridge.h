@@ -43,7 +43,9 @@ public:
     Q_INVOKABLE QString addNode(const QString &node);
     Q_INVOKABLE QString spvDebug() const;
     Q_PROPERTY(bool spvMode READ spvMode CONSTANT)
+    Q_PROPERTY(QString spvSaveStatus READ spvSaveStatus NOTIFY changed)
     bool spvMode() const;
+    QString spvSaveStatus() const;
 
 signals:
     void changed();
