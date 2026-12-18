@@ -639,6 +639,7 @@ ApplicationWindow {
                                 onClicked: { wallet.unlock(passField.text, true); passField.text = "" }
                             }
                             Button {
+                                visible: false
                                 Layout.fillWidth: compact
                                 text: "Lock wallet"
                                 padding: 10
@@ -650,6 +651,7 @@ ApplicationWindow {
                         Text { text: "Manual node"; color: muted; font.pixelSize: 13 }
                         TextField {
                             id: nodeField
+                            visible: false
                             Layout.fillWidth: true
                             text: "62.83.182.165:18649"
                             placeholderText: "IP:port"
@@ -662,6 +664,7 @@ ApplicationWindow {
                             selectByMouse: true
                         }
                         RowLayout {
+                            visible: false
                             Layout.fillWidth: true
                             spacing: 10
                             Button {
@@ -682,13 +685,14 @@ ApplicationWindow {
                                 onClicked: spvRescanResult.text = wallet.requestSPVRescan()
                             }
                         }
-                        Text { id: spvRescanResult; color: muted; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Text { id: spvRescanResult; visible: false; color: muted; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         TextEdit { id: spvDbg; visible: false; color: "#8fd3ee"; font.pixelSize: 11; wrapMode: TextEdit.Wrap; Layout.fillWidth: true; readOnly: true; selectByMouse: true; selectionColor: "#2c7ea2" }
 
-                        Rectangle { Layout.fillWidth: true; height: 1; color: "#22344a"; Layout.topMargin: 8; Layout.bottomMargin: 8 }
-                        Text { text: "Import wallet.dat (copy from phone storage)"; color: fg; font.pixelSize: 14; font.bold: true }
+                        Rectangle { visible: false; Layout.fillWidth: true; height: 1; color: "#22344a"; Layout.topMargin: 8; Layout.bottomMargin: 8 }
+                        Text { visible: false; text: "Import wallet.dat (copy from phone storage)"; color: fg; font.pixelSize: 14; font.bold: true }
                         TextField {
                             id: importPathField
+                            visible: false
                             Layout.fillWidth: true
                             placeholderText: "/sdcard/Download/wallet.dat"
                             text: "/sdcard/Download/wallet.dat"
@@ -699,6 +703,7 @@ ApplicationWindow {
                             selectByMouse: true
                         }
                         RowLayout {
+                            visible: false
                             Layout.fillWidth: true
                             spacing: 10
                             Button {
