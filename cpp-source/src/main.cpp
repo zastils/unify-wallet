@@ -109,10 +109,28 @@ void SaveSPVHeaders(bool force)
     {
         LOCK(cs_main);
         if (!pindexBest) return;
-        CBlockIndex* p = pindexBest;
-        while (p && p != pindexGenesisBlock) { v.push_back(p->GetBlockHeader()); p = p->pprev; }
+        // Collect best-chain headers by height (robust if pprev links are broken)
+        std::map<int, CBlockHeader> byHeight;
+        // First pass: walk pprev from best
+        for (CBlockIndex* p = pindexBest; p && p != pindexGenesisBlock; p = p->pprev)
+        {
+            if (p->nHeight > 0) byHeight[p->nHeight] = p->GetBlockHeader();
+        }
+        // Fill gaps from mapBlockIndex (best-effort: prefer any header at missing height)
+        if ((int)byHeight.size() < pindexBest->nHeight)
+        {
+            for (const auto &kv : mapBlockIndex)
+            {
+                CBlockIndex* p = kv.second;
+                if (!p || p == pindexGenesisBlock) continue;
+                if (p->nHeight <= 0 || p->nHeight > pindexBest->nHeight) continue;
+                if (byHeight.find(p->nHeight) == byHeight.end())
+                    byHeight[p->nHeight] = p->GetBlockHeader();
+            }
+        }
+        for (auto &kv : byHeight)
+            v.push_back(kv.second);
     }
-    std::reverse(v.begin(), v.end());
     {
         LOCK(cs_spvtx);
         vTxBlock.assign(mapSPVTxBlock.begin(), mapSPVTxBlock.end());
@@ -4701,8 +4719,13 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                     pindex->pprev = (*miPrev).second;
                     pindex->nHeight = pindex->pprev->nHeight + 1;
                 }
-
-                // Experimental SPV: skip strict PoW/PoS validation here.
+                else
+                {
+                    // Unknown prev; don't accept orphan SPV header
+                    mapBlockIndex.erase(hash);
+                    delete pindexNew;
+                    return true;
+                }
 
                 if (!pindexBest || pindex->nHeight > pindexBest->nHeight)
                 {
