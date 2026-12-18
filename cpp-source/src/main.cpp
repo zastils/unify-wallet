@@ -134,9 +134,36 @@ bool LoadSPVHeaders()
     if (!fSPV) return false;
     boost::filesystem::path path = SPVHeadersPath();
     if (!boost::filesystem::exists(path)) return false;
-    printf("SPV: spvheaders.dat found but load disabled (crash on reload); deleting\n");
-    try { boost::filesystem::remove(path); } catch (...) { }
-    return false;
+    // Diagnostic: parse only, do not apply
+    try {
+        FILE* f = fopen(path.string().c_str(), "rb");
+        if (!f) return false;
+        std::string magic;
+        std::vector<CBlockHeader> v;
+        std::vector<std::pair<uint256,uint256> > vTxBlock;
+        {
+            CAutoFile file(f, SER_DISK, CLIENT_VERSION);
+            file >> magic;
+            if (magic != "UNIFYSPV1" && magic != "UNIFYSPV2") {
+                printf("SPV: bad spvheaders magic\n");
+                try { boost::filesystem::remove(path); } catch (...) { }
+                return false;
+            }
+            file >> v;
+            if (magic == "UNIFYSPV2")
+                file >> vTxBlock;
+        }
+        printf("SPV: parsed spvheaders.dat ok (%u headers, %u tx mappings) - NOT applying (diagnostic)\n", (unsigned)v.size(), (unsigned)vTxBlock.size());
+        return false;
+    } catch (std::exception& e) {
+        printf("SPV: parse failed (%s), deleting\n", e.what());
+        try { boost::filesystem::remove(path); } catch (...) { }
+        return false;
+    } catch (...) {
+        printf("SPV: parse failed, deleting\n");
+        try { boost::filesystem::remove(path); } catch (...) { }
+        return false;
+    }
     try {
         FILE* f = fopen(path.string().c_str(), "rb");
         if (!f) return false;
