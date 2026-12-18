@@ -66,6 +66,7 @@ int nSPVTx = 0;
 std::string strSPVStatus = "idle";
 static bool fSPVHeadersDirty = false;
 static int64 nLastSPVSave = 0;
+std::string strSPVSaveStatus = "not saved";
 
 static boost::filesystem::path SPVHeadersPath()
 {
@@ -86,8 +87,10 @@ static void SaveSPVHeadersToFile(const std::vector<CBlockHeader>& v, const std::
             file << vTxBlock;
         }
         boost::filesystem::rename(tmp, path);
+        char buf[128]; snprintf(buf, sizeof(buf), "saved %u hdrs %um", (unsigned)v.size(), (unsigned)(GetTime()/60));
+        strSPVSaveStatus = buf;
         printf("SPV: saved %u headers, %u tx mappings to %s\n", (unsigned)v.size(), (unsigned)vTxBlock.size(), path.string().c_str());
-    } catch (...) { }
+    } catch (...) { strSPVSaveStatus = "save failed"; }
 }
 
 void SaveSPVHeaders(bool force)
