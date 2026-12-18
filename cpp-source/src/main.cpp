@@ -134,6 +134,9 @@ bool LoadSPVHeaders()
     if (!fSPV) return false;
     boost::filesystem::path path = SPVHeadersPath();
     if (!boost::filesystem::exists(path)) return false;
+    printf("SPV: spvheaders.dat found but load disabled (crash on reload); deleting\n");
+    try { boost::filesystem::remove(path); } catch (...) { }
+    return false;
     try {
         FILE* f = fopen(path.string().c_str(), "rb");
         if (!f) return false;
