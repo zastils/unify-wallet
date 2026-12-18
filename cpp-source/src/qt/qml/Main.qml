@@ -910,6 +910,19 @@ ApplicationWindow {
                 Text { text: wallet.staking ? "active" : (wallet.locked ? "locked" : "inactive"); color: "#d7effb"; font.pixelSize: 12 }
             }
 
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                Button {
+                    text: "Rescan SPV"
+                    padding: 8
+                    background: Rectangle { radius: 8; color: "#182333"; border.color: "#22344a" }
+                    contentItem: Text { text: parent.text; color: "#d7effb"; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                    onClicked: debugRescanText.text = wallet.requestSPVRescan()
+                }
+                Text { id: debugRescanText; text: ""; color: "#93a7bf"; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+            }
+
             Rectangle { Layout.fillWidth: true; height: 1; color: "#22344a" }
             Text { text: "RPC console"; color: "#1fb6e6"; font.pixelSize: 14; font.bold: true }
 
