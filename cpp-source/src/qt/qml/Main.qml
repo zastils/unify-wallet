@@ -683,7 +683,7 @@ ApplicationWindow {
                             }
                         }
                         Text { id: spvRescanResult; color: muted; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        TextEdit { id: spvDbg; visible: wallet.spvMode; color: "#8fd3ee"; font.pixelSize: 11; wrapMode: TextEdit.Wrap; Layout.fillWidth: true; readOnly: true; selectByMouse: true; selectionColor: "#2c7ea2" }
+                        TextEdit { id: spvDbg; visible: false; color: "#8fd3ee"; font.pixelSize: 11; wrapMode: TextEdit.Wrap; Layout.fillWidth: true; readOnly: true; selectByMouse: true; selectionColor: "#2c7ea2" }
 
                         Rectangle { Layout.fillWidth: true; height: 1; color: "#22344a"; Layout.topMargin: 8; Layout.bottomMargin: 8 }
                         Text { text: "Import wallet.dat (copy from phone storage)"; color: fg; font.pixelSize: 14; font.bold: true }
