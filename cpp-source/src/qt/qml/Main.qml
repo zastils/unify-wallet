@@ -724,12 +724,28 @@ ApplicationWindow {
                                 onClicked: spvRescanResult.text = wallet.importWalletFile(importPathField.text)
                             }
                         }
-                        Timer { interval: 2000; running: wallet.spvMode; repeat: true; triggeredOnStart: true; onTriggered: spvDbg.text = wallet.spvDebug() }
+                        Timer { id: spvPoll; interval: 2000; running: wallet.spvMode; repeat: true; triggeredOnStart: false; onTriggered: { spvDbg.text = wallet.spvDebug(); loadingOverlay.visible = false } }
+                        Timer { interval: 800; running: wallet.spvMode; repeat: false; onTriggered: { spvDbg.text = wallet.spvDebug(); loadingOverlay.visible = false } }
                         Item { Layout.fillHeight: true }
                     }
                     }
                 }
             }
+        }
+    }
+
+    Rectangle {
+        id: loadingOverlay
+        anchors.fill: parent
+        color: "#0b1118"
+        visible: true
+        z: 999
+        Column {
+            anchors.centerIn: parent
+            spacing: 14
+            Image { source: "../bitcoin.png"; width: 72; height: 72; fillMode: Image.PreserveAspectFit; anchors.horizontalCenter: parent.horizontalCenter; smooth: true }
+            Text { text: "Unify Wallet"; color: "#8fd3ee"; font.pixelSize: 24; font.bold: true; anchors.horizontalCenter: parent.horizontalCenter }
+            Text { text: "Loading wallet data..."; color: "#93a7bf"; font.pixelSize: 14; anchors.horizontalCenter: parent.horizontalCenter }
         }
     }
 
