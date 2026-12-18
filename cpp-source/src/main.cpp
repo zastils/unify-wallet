@@ -4727,6 +4727,29 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                     return true;
                 }
 
+                if (pindex->IsProofOfWork() && !CheckProofOfWork(pindex->GetBlockHash(), pindex->nBits))
+                {
+                    mapBlockIndex.erase(hash);
+                    delete pindexNew;
+                    strSPVStatus = "bad PoW header";
+                    pfrom->Misbehaving(100);
+                    return true;
+                }
+                if (pindex->GetBlockTime() > GetAdjustedTime() + 2 * 60 * 60)
+                {
+                    mapBlockIndex.erase(hash);
+                    delete pindexNew;
+                    strSPVStatus = "header time too new";
+                    return true;
+                }
+                if (!Checkpoints::CheckHardened(pindex->nHeight, hash))
+                {
+                    mapBlockIndex.erase(hash);
+                    delete pindexNew;
+                    strSPVStatus = "checkpoint mismatch";
+                    return true;
+                }
+
                 if (!pindexBest || pindex->nHeight > pindexBest->nHeight)
                 {
                     pindexBest = pindex;
