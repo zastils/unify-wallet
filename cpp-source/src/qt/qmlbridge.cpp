@@ -265,6 +265,8 @@ bool QmlWalletBridge::spvMode() const
 QString QmlWalletBridge::spvDebug() const
 {
     extern bool fSPV;
+    extern bool fSPVHeadersLoaded;
+    if (fSPV && !fSPVHeadersLoaded) { LoadSPVHeaders(); fSPVHeadersLoaded = true; }
     SaveSPVHeaders(false);
     extern int nSPVInv, nSPVMerkle, nSPVHeaders, nSPVTx;
     extern std::string strSPVStatus;

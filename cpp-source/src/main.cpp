@@ -67,6 +67,7 @@ std::string strSPVStatus = "idle";
 static bool fSPVHeadersDirty = false;
 static int64 nLastSPVSave = 0;
 std::string strSPVSaveStatus = "not saved";
+bool fSPVHeadersLoaded = false;
 
 static boost::filesystem::path SPVHeadersPath()
 {
@@ -157,6 +158,7 @@ bool LoadSPVHeaders()
                 file >> vTxBlock;
         }
         printf("SPV: parsed spvheaders.dat ok (%u headers, %u tx mappings) - applying\n", (unsigned)v.size(), (unsigned)vTxBlock.size());
+        fSPVHeadersLoaded = true;
         {
             LOCK(cs_main);
             unsigned int nApplied = 0;

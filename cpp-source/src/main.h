@@ -123,6 +123,7 @@ extern std::map<uint256, CBlock*> mapOrphanBlocks;
 extern bool fImporting;
 extern bool fReindex;
 extern bool fSPV;
+extern bool fSPVHeadersLoaded;
 void SaveSPVHeaders();
 void SaveSPVHeaders(bool force);
 bool LoadSPVHeaders();

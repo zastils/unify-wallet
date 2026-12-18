@@ -936,7 +936,7 @@ bool AppInit2(boost::thread_group& threadGroup)
                     strLoadError = _("Error loading block database");
                     break;
                 }
-                if (fSPV) LoadSPVHeaders();
+                // SPV headers loaded lazily after startup
 
                 // If the loaded chain has a wrong genesis, bail out immediately
                 // (we're likely using a testnet datadir, or the other way around).
