@@ -134,9 +134,6 @@ bool LoadSPVHeaders()
     if (!fSPV) return false;
     boost::filesystem::path path = SPVHeadersPath();
     if (!boost::filesystem::exists(path)) return false;
-    printf("SPV: spvheaders.dat found but load disabled (debugging crash); deleting\n");
-    try { boost::filesystem::remove(path); } catch (...) { }
-    return false;
     try {
         FILE* f = fopen(path.string().c_str(), "rb");
         if (!f) return false;
@@ -168,13 +165,29 @@ bool LoadSPVHeaders()
                 CBlockIndex* &pindex = mapBlockIndex[hash];
                 pindex = pindexNew;
                 pindex->phashBlock = &mapBlockIndex.find(hash)->first;
+                pindex->pprev = (*miPrev).second;
+                pindex->pnext = NULL;
+                pindex->nHeight = pindex->pprev->nHeight + 1;
+                pindex->nFile = 0;
+                pindex->nDataPos = 0;
+                pindex->nUndoPos = 0;
+                pindex->nChainWork = 0;
+                pindex->nMint = 0;
+                pindex->nMoneySupply = 0;
+                pindex->nFlags = 0;
+                pindex->nStakeModifier = 0;
+                pindex->nStakeModifierChecksum = 0;
+                pindex->hashProof = 0;
+                pindex->prevoutStake.SetNull();
+                pindex->nStakeTime = 0;
+                pindex->nTx = 0;
+                pindex->nChainTx = 0;
+                pindex->nStatus = 0;
                 pindex->nVersion = h.nVersion;
                 pindex->hashMerkleRoot = h.hashMerkleRoot;
                 pindex->nTime = h.nTime;
                 pindex->nBits = h.nBits;
                 pindex->nNonce = h.nNonce;
-                pindex->pprev = (*miPrev).second;
-                pindex->nHeight = pindex->pprev->nHeight + 1;
                 if (!pindexBest || pindex->nHeight > pindexBest->nHeight)
                 {
                     pindexBest = pindex;
@@ -210,7 +223,6 @@ bool LoadSPVHeaders()
     } catch (std::exception& e) {
         printf("SPV: failed to load spvheaders.dat (%s), deleting\n", e.what());
         try { boost::filesystem::remove(SPVHeadersPath()); } catch (...) { }
-        // reset to clean state
         try { ResetSPVChainToGenesis(); } catch (...) { }
         return false;
     } catch (...) {
@@ -4553,6 +4565,24 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                 CBlockIndex* &pindex = mapBlockIndex[hash];
                 pindex = pindexNew;
                 pindex->phashBlock = &mapBlockIndex.find(hash)->first;
+                pindex->pprev = NULL;
+                pindex->pnext = NULL;
+                pindex->nHeight = 0;
+                pindex->nFile = 0;
+                pindex->nDataPos = 0;
+                pindex->nUndoPos = 0;
+                pindex->nChainWork = 0;
+                pindex->nMint = 0;
+                pindex->nMoneySupply = 0;
+                pindex->nFlags = 0;
+                pindex->nStakeModifier = 0;
+                pindex->nStakeModifierChecksum = 0;
+                pindex->hashProof = 0;
+                pindex->prevoutStake.SetNull();
+                pindex->nStakeTime = 0;
+                pindex->nTx = 0;
+                pindex->nChainTx = 0;
+                pindex->nStatus = 0;
                 pindex->nVersion = merkle.header.nVersion;
                 pindex->hashMerkleRoot = merkle.header.hashMerkleRoot;
                 pindex->nTime = merkle.header.nTime;
