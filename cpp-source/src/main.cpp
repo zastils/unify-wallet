@@ -61,6 +61,8 @@ std::map<uint256, uint256> mapSPVTxBlock; // txhash -> blockhash (experimental S
 CCriticalSection cs_spvtx;
 int nSPVInv = 0;
 int nSPVMerkle = 0;
+static std::map<int, CBlockHeader> mapSPVHeadersByHeight;
+static CCriticalSection cs_spvheaders;
 int nSPVHeaders = 0;
 int nSPVTx = 0;
 std::string strSPVStatus = "idle";
@@ -108,33 +110,32 @@ void SaveSPVHeaders(bool force)
     std::vector<std::pair<uint256,uint256> > vTxBlock;
     {
         LOCK(cs_main);
-        if (!pindexBest) return;
-        // Collect headers by height. Prefer best-chain pprev walk, but also follow
-        // hashPrevBlock links and fill from mapBlockIndex to survive broken pprev.
-        std::map<int, CBlockHeader> byHeight;
-        for (CBlockIndex* p = pindexBest; p && p != pindexGenesisBlock; )
+        if (pindexBest)
         {
-            if (p->nHeight > 0 && byHeight.find(p->nHeight) == byHeight.end())
-                byHeight[p->nHeight] = p->GetBlockHeader();
-            CBlockIndex* next = p->pprev;
-            if (!next)
+            LOCK(cs_spvheaders);
+            // refresh from pprev walk
+            for (CBlockIndex* p = pindexBest; p && p != pindexGenesisBlock; )
             {
-                std::map<uint256, CBlockIndex*>::iterator miPrev = mapBlockIndex.find(p->GetBlockHeader().hashPrevBlock);
-                if (miPrev != mapBlockIndex.end()) next = miPrev->second;
+                if (p->nHeight > 0 && mapSPVHeadersByHeight.find(p->nHeight) == mapSPVHeadersByHeight.end())
+                    mapSPVHeadersByHeight[p->nHeight] = p->GetBlockHeader();
+                CBlockIndex* next = p->pprev;
+                if (!next)
+                {
+                    std::map<uint256, CBlockIndex*>::iterator miPrev = mapBlockIndex.find(p->GetBlockHeader().hashPrevBlock);
+                    if (miPrev != mapBlockIndex.end()) next = miPrev->second;
+                }
+                p = next;
             }
-            p = next;
+            for (const auto &kv : mapBlockIndex)
+            {
+                CBlockIndex* p = kv.second;
+                if (!p || p == pindexGenesisBlock || p->nHeight <= 0) continue;
+                if (mapSPVHeadersByHeight.find(p->nHeight) == mapSPVHeadersByHeight.end())
+                    mapSPVHeadersByHeight[p->nHeight] = p->GetBlockHeader();
+            }
+            for (auto &kv : mapSPVHeadersByHeight)
+                v.push_back(kv.second);
         }
-        // Fill gaps / include remaining known headers (best effort)
-        for (const auto &kv : mapBlockIndex)
-        {
-            CBlockIndex* p = kv.second;
-            if (!p || p == pindexGenesisBlock) continue;
-            if (p->nHeight <= 0) continue;
-            if (byHeight.find(p->nHeight) == byHeight.end())
-                byHeight[p->nHeight] = p->GetBlockHeader();
-        }
-        for (auto &kv : byHeight)
-            v.push_back(kv.second);
     }
     {
         LOCK(cs_spvtx);
@@ -239,6 +240,19 @@ bool LoadSPVHeaders()
                     progress = true;
                 }
             }
+            {
+                LOCK(cs_spvheaders);
+                for (const CBlockHeader& h : v)
+                {
+                    // store by best-known height if we can find it
+                }
+                for (const auto &kv : mapBlockIndex)
+                {
+                    CBlockIndex* p = kv.second;
+                    if (p && p != pindexGenesisBlock && p->nHeight > 0)
+                        mapSPVHeadersByHeight[p->nHeight] = p->GetBlockHeader();
+                }
+            }
             printf("SPV: applied %u headers, best=%d\n", nApplied, nBestHeight);
             char lbuf[96]; snprintf(lbuf,sizeof(lbuf),"loaded %u/%u best=%d", nApplied,(unsigned)v.size(),nBestHeight); strSPVLoadStatus=lbuf;
         }
@@ -335,6 +349,11 @@ bool LoadSPVHeaders()
                     nBestHeight = pindexBest->nHeight;
                     nTimeBestReceived = GetTime();
                 }
+                {
+                    LOCK(cs_spvheaders);
+                    if (pindex->nHeight > 0)
+                        mapSPVHeadersByHeight[pindex->nHeight] = pindex->GetBlockHeader();
+                }
             }
         }
         {
@@ -401,6 +420,10 @@ void ResetSPVChainToGenesis()
     nTimeBestReceived = GetTime();
     setBlockIndexValid.clear();
     if (pindexGenesisBlock) setBlockIndexValid.insert(pindexGenesisBlock);
+    {
+        LOCK(cs_spvheaders);
+        mapSPVHeadersByHeight.clear();
+    }
     {
         // clear limitedmap (no clear() method)
         std::vector<CInv> vInvs;
@@ -4765,6 +4788,11 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                     hashBestChain = pindex->GetBlockHash();
                     nBestHeight = pindexBest->nHeight;
                     nTimeBestReceived = GetTime();
+                }
+                {
+                    LOCK(cs_spvheaders);
+                    if (pindex->nHeight > 0)
+                        mapSPVHeadersByHeight[pindex->nHeight] = pindex->GetBlockHeader();
                 }
             }
         }
