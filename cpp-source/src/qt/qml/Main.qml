@@ -383,7 +383,7 @@ ApplicationWindow {
                     ColumnLayout {
                         anchors.fill: parent; anchors.margins: compact ? 14 : 28; spacing: 16
                         Text { text: "Send UNIFY"; color: "#1fb6e6"; font.pixelSize: 22; font.bold: true }
-                        Text { text: "Send coins to a Unify address. Wallet must be unlocked."; color: muted; font.pixelSize: 13; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Text { text: "Send coins to a Unify address."; color: muted; font.pixelSize: 13; wrapMode: Text.WordWrap; Layout.fillWidth: true }
 
                         GridLayout {
                             Layout.fillWidth: true
@@ -601,7 +601,7 @@ ApplicationWindow {
                         }
 
                         Rectangle { Layout.fillWidth: true; height: 1; color: line }
-                        Text { text: "Wallet lock"; color: "#1fb6e6"; font.pixelSize: 16; font.bold: true }
+                        Text { visible: false; text: "Wallet lock"; color: "#1fb6e6"; font.pixelSize: 16; font.bold: true }
                         TextField {
                             id: passField
                             visible: false
