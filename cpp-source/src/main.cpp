@@ -141,8 +141,9 @@ bool LoadSPVHeaders()
     if (!boost::filesystem::exists(path)) return false;
     // Diagnostic: parse only, do not apply
     try {
+        strSPVLoadStatus = "loading...";
         FILE* f = fopen(path.string().c_str(), "rb");
-        if (!f) return false;
+        if (!f) { strSPVLoadStatus = "no file"; return false; }
         std::string magic;
         std::vector<CBlockHeader> v;
         std::vector<std::pair<uint256,uint256> > vTxBlock;
@@ -239,8 +240,9 @@ bool LoadSPVHeaders()
         return false;
     }
     try {
+        strSPVLoadStatus = "loading...";
         FILE* f = fopen(path.string().c_str(), "rb");
-        if (!f) return false;
+        if (!f) { strSPVLoadStatus = "no file"; return false; }
         std::string magic;
         std::vector<CBlockHeader> v;
         std::vector<std::pair<uint256,uint256> > vTxBlock;

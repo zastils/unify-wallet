@@ -21,6 +21,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QUrl>
+#include <thread>
 
 static double toCoins(qint64 v) { return (double)v / 100000000.0; }
 
@@ -266,7 +267,10 @@ QString QmlWalletBridge::spvDebug() const
 {
     extern bool fSPV;
     extern bool fSPVHeadersLoaded;
-    if (fSPV && !fSPVHeadersLoaded) { LoadSPVHeaders(); fSPVHeadersLoaded = true; }
+    if (fSPV && !fSPVHeadersLoaded) {
+        fSPVHeadersLoaded = true;
+        std::thread([](){ LoadSPVHeaders(); }).detach();
+    }
     SaveSPVHeaders(false);
     extern int nSPVInv, nSPVMerkle, nSPVHeaders, nSPVTx;
     extern std::string strSPVStatus;
