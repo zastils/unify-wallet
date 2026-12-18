@@ -349,20 +349,28 @@ QString QmlWalletBridge::spvDebug() const
             nHdrMap = (int)mapSPVHeadersByHeight.size();
         }
     }
-    int nWalletTx = 0, nWalletNoBlock = 0;
+    int nWalletTx = 0, nWalletNoBlock = 0, nDepth=-1, nBlkHeight=-1;
     if (pwalletMain) {
         LOCK(pwalletMain->cs_wallet);
         nWalletTx = (int)pwalletMain->mapWallet.size();
-        for (const auto &it : pwalletMain->mapWallet)
+        for (const auto &it : pwalletMain->mapWallet) {
             if (it.second.hashBlock == 0) nWalletNoBlock++;
+            nDepth = it.second.GetDepthInMainChain();
+            uint256 bh = it.second.hashBlock;
+            {
+                LOCK(cs_main);
+                std::map<uint256, CBlockIndex*>::iterator mi = mapBlockIndex.find(bh);
+                nBlkHeight = (mi != mapBlockIndex.end() && mi->second) ? mi->second->nHeight : -1;
+            }
+        }
     }
-    return QString("SPV on | peers=%1 inv=%2 merkle=%3 headers=%4 tx=%5 | %6 | best=%7 | %8 | %9 | mapTx=%10 wtx=%11 noblk=%12 hdrMap=%13")
+    return QString("SPV on | peers=%1 inv=%2 merkle=%3 headers=%4 tx=%5 | %6 | best=%7 | %8 | %9 | mapTx=%10 wtx=%11 noblk=%12 hdrMap=%13 depth=%14 bh=%15")
         .arg(nPeers).arg(nSPVInv).arg(nSPVMerkle).arg(nSPVHeaders).arg(nSPVTx)
         .arg(QString::fromStdString(strSPVStatus))
         .arg(nBestHeight)
         .arg(spvSaveStatus())
         .arg(QString::fromStdString(strSPVLoadStatus))
-        .arg(nMapTxBlock).arg(nWalletTx).arg(nWalletNoBlock).arg(nHdrMap);
+        .arg(nMapTxBlock).arg(nWalletTx).arg(nWalletNoBlock).arg(nHdrMap).arg(nDepth).arg(nBlkHeight);
 }
 
 QString QmlWalletBridge::addNode(const QString &node)
