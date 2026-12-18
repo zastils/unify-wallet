@@ -328,9 +328,12 @@ QString QmlWalletBridge::spvDebug() const
         LOCK(cs_spvheaders);
         nHdrMap = (int)mapSPVHeadersByHeight.size();
     }
-    // self-heal: populate hdr map if load didn't
-    if (nHdrMap < nBestHeight && nBestHeight > 0)
+    // self-heal: populate hdr map if load didn't (throttled)
+    static int64 nLastHdrMapHeal = 0;
+    int64 nowHeal = GetTime();
+    if (nHdrMap < nBestHeight && nBestHeight > 0 && (nowHeal - nLastHdrMapHeal > 30))
     {
+        nLastHdrMapHeal = nowHeal;
         std::map<int, CBlockHeader> tmp;
         {
             LOCK(cs_main);
