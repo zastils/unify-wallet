@@ -141,7 +141,8 @@ ApplicationWindow {
                         {label: "Send", idx: 1},
                         {label: "Receive", idx: 2},
                         {label: "Transactions", idx: 3},
-                        {label: "Network", idx: 4}
+                        {label: "Wallet", idx: 4},
+                        {label: "Network", idx: 5}
                     ]
                     delegate: Rectangle {
                         Layout.fillWidth: true
@@ -217,7 +218,8 @@ ApplicationWindow {
                                 {label: "Send", idx: 1},
                                 {label: "Receive", idx: 2},
                                 {label: "Transactions", idx: 3},
-                                {label: "Network", idx: 4}
+                                {label: "Wallet", idx: 4},
+                                {label: "Network", idx: 5}
                             ]
                             delegate: Rectangle {
                                 height: parent.height
@@ -243,7 +245,7 @@ ApplicationWindow {
                     anchors.fill: parent
                     anchors.leftMargin: compact ? 12 : 28
                     anchors.rightMargin: compact ? 12 : 28
-                    Text { text: ["Overview","Send","Receive","Transactions","Network"][currentPage]; color: textColor; font.pixelSize: compact ? 20 : 24; font.bold: true }
+                    Text { text: ["Overview","Send","Receive","Transactions","Wallet","Network"][currentPage]; color: textColor; font.pixelSize: compact ? 20 : 24; font.bold: true }
                     Item { Layout.fillWidth: true }
                     Rectangle {
                         radius: 999; color: "#2a1a10"; border.color: "#a86a2a"; height: 34; width: spvLbl.implicitWidth + 24
@@ -568,6 +570,36 @@ ApplicationWindow {
                     }
                 }
 
+
+                // Wallet
+                Rectangle {
+                    radius: 16; color: panel; border.color: line
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: compact ? 14 : 28
+                        spacing: 14
+                        Text { text: "Wallet"; color: "#1fb6e6"; font.pixelSize: 22; font.bold: true }
+                        Rectangle { Layout.fillWidth: true; height: 1; color: line }
+                        Text { text: "Backup or import your wallet file."; color: muted; font.pixelSize: 13; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Button {
+                            Layout.fillWidth: compact
+                            text: "Backup wallet"
+                            padding: 10
+                            background: Rectangle { radius: 8; color: parent.down ? "#203044" : "#182333"; border.color: "#1f5670" }
+                            contentItem: Text { text: parent.text; color: "#d7effb"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                            onClicked: backupDialog.open()
+                        }
+                        Button {
+                            Layout.fillWidth: compact
+                            text: "Import wallet"
+                            padding: 10
+                            background: Rectangle { radius: 8; color: parent.down ? "#203044" : "#182333"; border.color: "#5a3a1f" }
+                            contentItem: Text { text: parent.text; color: "#f2c18a"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                            onClicked: importDialog.open()
+                        }
+                        Item { Layout.fillHeight: true }
+                    }
+                }
                 // Network
                 Rectangle {
                     radius: 16; color: panel; border.color: line
@@ -649,22 +681,7 @@ ApplicationWindow {
                                 onClicked: wallet.lock()
                             }
                         }
-                        Button {
-                            Layout.fillWidth: compact
-                            text: "Backup wallet"
-                            padding: 10
-                            background: Rectangle { radius: 8; color: parent.down ? "#203044" : "#182333"; border.color: "#1f5670" }
-                            contentItem: Text { text: parent.text; color: "#d7effb"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                            onClicked: backupDialog.open()
-                        }
-                        Button {
-                            Layout.fillWidth: compact
-                            text: "Import wallet"
-                            padding: 10
-                            background: Rectangle { radius: 8; color: parent.down ? "#203044" : "#182333"; border.color: "#5a3a1f" }
-                            contentItem: Text { text: parent.text; color: "#f2c18a"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                            onClicked: importDialog.open()
-                        }
+
                         Text { visible: false; text: "Manual node"; color: muted; font.pixelSize: 13 }
                         TextField {
                             id: nodeField
