@@ -328,6 +328,27 @@ QString QmlWalletBridge::spvDebug() const
         LOCK(cs_spvheaders);
         nHdrMap = (int)mapSPVHeadersByHeight.size();
     }
+    // self-heal: populate hdr map if load didn't
+    if (nHdrMap < nBestHeight && nBestHeight > 0)
+    {
+        std::map<int, CBlockHeader> tmp;
+        {
+            LOCK(cs_main);
+            for (const auto &kv : mapBlockIndex)
+            {
+                CBlockIndex* p = kv.second;
+                if (p && p != pindexGenesisBlock && p->nHeight > 0)
+                    tmp[p->nHeight] = p->GetBlockHeader();
+            }
+        }
+        if ((int)tmp.size() > nHdrMap)
+        {
+            LOCK(cs_spvheaders);
+            for (auto &kv : tmp)
+                mapSPVHeadersByHeight[kv.first] = kv.second;
+            nHdrMap = (int)mapSPVHeadersByHeight.size();
+        }
+    }
     int nWalletTx = 0, nWalletNoBlock = 0;
     if (pwalletMain) {
         LOCK(pwalletMain->cs_wallet);
