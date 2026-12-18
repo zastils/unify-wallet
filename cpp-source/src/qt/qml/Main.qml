@@ -604,6 +604,7 @@ ApplicationWindow {
                         Text { text: "Wallet lock"; color: "#1fb6e6"; font.pixelSize: 16; font.bold: true }
                         TextField {
                             id: passField
+                            visible: false
                             Layout.fillWidth: true
                             Layout.preferredWidth: compact ? -1 : 360
                             Layout.maximumWidth: compact ? -1 : 420
@@ -648,7 +649,15 @@ ApplicationWindow {
                                 onClicked: wallet.lock()
                             }
                         }
-                        Text { text: "Manual node"; color: muted; font.pixelSize: 13 }
+                        Button {
+                            Layout.fillWidth: compact
+                            text: "Backup wallet"
+                            padding: 10
+                            background: Rectangle { radius: 8; color: parent.down ? "#203044" : "#182333"; border.color: "#1f5670" }
+                            contentItem: Text { text: parent.text; color: "#d7effb"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                            onClicked: backupDialog.open()
+                        }
+                        Text { visible: false; text: "Manual node"; color: muted; font.pixelSize: 13 }
                         TextField {
                             id: nodeField
                             visible: false
