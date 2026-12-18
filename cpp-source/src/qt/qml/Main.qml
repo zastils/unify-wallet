@@ -908,11 +908,12 @@ ApplicationWindow {
             spacing: 12
             width: 480
             Text { text: "Save a backup copy of wallet.dat"; color: "#8fd3ee"; font.pixelSize: 14; font.bold: true }
-            Text { text: "Choose a path (local folder or mounted USB)."; color: "#93a7bf"; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+            Text { text: "Save a backup copy of wallet.dat to your phone storage."; color: "#93a7bf"; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
             TextField {
                 id: backupPath
                 Layout.fillWidth: true
-                placeholderText: "/home/zastil/wallet-backup.dat"
+                text: "/storage/emulated/0/Download/unify-wallet-backup.dat"
+                placeholderText: "/storage/emulated/0/Download/unify-wallet-backup.dat"
                 placeholderTextColor: "#6f7f92"
                 color: "#8fd3ee"
                 selectionColor: "#1fb6e6"
