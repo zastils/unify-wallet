@@ -156,8 +156,75 @@ bool LoadSPVHeaders()
             if (magic == "UNIFYSPV2")
                 file >> vTxBlock;
         }
-        printf("SPV: parsed spvheaders.dat ok (%u headers, %u tx mappings) - NOT applying (diagnostic)\n", (unsigned)v.size(), (unsigned)vTxBlock.size());
-        return false;
+        printf("SPV: parsed spvheaders.dat ok (%u headers, %u tx mappings) - applying\n", (unsigned)v.size(), (unsigned)vTxBlock.size());
+        {
+            LOCK(cs_main);
+            unsigned int nApplied = 0;
+            for (const CBlockHeader& h : v)
+            {
+                uint256 hash = h.GetHash();
+                if (mapBlockIndex.count(hash)) { nApplied++; continue; }
+                std::map<uint256, CBlockIndex*>::iterator miPrev = mapBlockIndex.find(h.hashPrevBlock);
+                if (miPrev == mapBlockIndex.end()) continue;
+                CBlockIndex* pindexNew = new CBlockIndex();
+                CBlockIndex* &pindex = mapBlockIndex[hash];
+                pindex = pindexNew;
+                pindex->phashBlock = &mapBlockIndex.find(hash)->first;
+                pindex->pprev = (*miPrev).second;
+                pindex->pnext = NULL;
+                pindex->nHeight = pindex->pprev->nHeight + 1;
+                pindex->nFile = 0;
+                pindex->nDataPos = 0;
+                pindex->nUndoPos = 0;
+                pindex->nChainWork = 0;
+                pindex->nMint = 0;
+                pindex->nMoneySupply = 0;
+                pindex->nFlags = 0;
+                pindex->nStakeModifier = 0;
+                pindex->nStakeModifierChecksum = 0;
+                pindex->hashProof = 0;
+                pindex->prevoutStake.SetNull();
+                pindex->nStakeTime = 0;
+                pindex->nTx = 0;
+                pindex->nChainTx = 0;
+                pindex->nStatus = 0;
+                pindex->nVersion = h.nVersion;
+                pindex->hashMerkleRoot = h.hashMerkleRoot;
+                pindex->nTime = h.nTime;
+                pindex->nBits = h.nBits;
+                pindex->nNonce = h.nNonce;
+                if (!pindexBest || pindex->nHeight > pindexBest->nHeight)
+                {
+                    pindexBest = pindex;
+                    hashBestChain = pindex->GetBlockHash();
+                    nBestHeight = pindexBest->nHeight;
+                }
+                nApplied++;
+            }
+            printf("SPV: applied %u headers, best=%d\n", nApplied, nBestHeight);
+        }
+        {
+            LOCK(cs_spvtx);
+            for (const auto &kv : vTxBlock)
+                mapSPVTxBlock[kv.first] = kv.second;
+        }
+        if (pwalletMain)
+        {
+            std::map<uint256,uint256> txBlockCopy;
+            {
+                LOCK(cs_spvtx);
+                txBlockCopy = mapSPVTxBlock;
+            }
+            LOCK(pwalletMain->cs_wallet);
+            for (auto &it : pwalletMain->mapWallet)
+            {
+                if (it.second.hashBlock != 0) continue;
+                std::map<uint256,uint256>::iterator mi = txBlockCopy.find(it.first);
+                if (mi != txBlockCopy.end())
+                    it.second.hashBlock = mi->second;
+            }
+        }
+        return true;
     } catch (std::exception& e) {
         printf("SPV: parse failed (%s), deleting\n", e.what());
         try { boost::filesystem::remove(path); } catch (...) { }
