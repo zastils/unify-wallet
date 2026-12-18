@@ -142,7 +142,7 @@ void SaveSPVHeaders(bool force)
             v.push_back(kv.second);
     }
     // Skip saving if it would shrink checkpoint badly
-    if ((int)v.size() < nBestHeight / 2 && nBestHeight > 1000) {
+    if ((int)v.size() < 1000 || ((int)v.size() < nBestHeight / 2 && nBestHeight > 1000)) {
         // try merge with existing file
         try {
             boost::filesystem::path path = SPVHeadersPath();
