@@ -677,7 +677,6 @@ ApplicationWindow {
                         Rectangle { Layout.fillWidth: true; height: 1; color: line }
                         Text { visible: false; text: "Wallet lock"; color: "#1fb6e6"; font.pixelSize: 16; font.bold: true }
                         TextField {
-                            visible: false
                             id: passField
                             visible: false
                             Layout.fillWidth: true
@@ -694,7 +693,6 @@ ApplicationWindow {
                             selectByMouse: true
                         }
                         GridLayout {
-                            visible: false
                             Layout.fillWidth: true
                             columns: compact ? 1 : 3
                             columnSpacing: 10
