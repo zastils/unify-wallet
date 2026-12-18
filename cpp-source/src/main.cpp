@@ -17,6 +17,7 @@
 #include "kernel.h"
 #include <boost/algorithm/string/replace.hpp>
 #include <boost/filesystem.hpp>
+#include <thread>
 #include <boost/filesystem/fstream.hpp>
 
 using namespace std;
@@ -71,15 +72,32 @@ static boost::filesystem::path SPVHeadersPath()
     return GetDataDir() / "spvheaders.dat";
 }
 
+static void SaveSPVHeadersToFile(const std::vector<CBlockHeader>& v, const std::vector<std::pair<uint256,uint256> >& vTxBlock, bool force)
+{
+    try {
+        boost::filesystem::path path = SPVHeadersPath();
+        boost::filesystem::path tmp(path.string() + ".tmp");
+        FILE* f = fopen(tmp.string().c_str(), "wb");
+        if (!f) return;
+        {
+            CAutoFile file(f, SER_DISK, CLIENT_VERSION);
+            file << std::string("UNIFYSPV2");
+            file << v;
+            file << vTxBlock;
+        }
+        boost::filesystem::rename(tmp, path);
+        printf("SPV: saved %u headers, %u tx mappings to %s\n", (unsigned)v.size(), (unsigned)vTxBlock.size(), path.string().c_str());
+    } catch (...) { }
+}
+
 void SaveSPVHeaders(bool force)
 {
     if (!fSPV || !pindexGenesisBlock) return;
     int64 now = GetTime();
     if (!force)
     {
-        // Autosave disabled: copying full header chain blocks cs_main and can drop peers.
-        // Save happens on clean shutdown (force=true).
-        return;
+        if (!fSPVHeadersDirty) return;
+        if (now - nLastSPVSave < 300) return; // every 5 min max
     }
     std::vector<CBlockHeader> v;
     std::vector<std::pair<uint256,uint256> > vTxBlock;
@@ -94,22 +112,20 @@ void SaveSPVHeaders(bool force)
         LOCK(cs_spvtx);
         vTxBlock.assign(mapSPVTxBlock.begin(), mapSPVTxBlock.end());
     }
-    try {
-        boost::filesystem::path path = SPVHeadersPath();
-        boost::filesystem::path tmp(path.string() + ".tmp");
-        FILE* f = fopen(tmp.string().c_str(), "wb");
-        if (!f) return;
-        {
-            CAutoFile file(f, SER_DISK, CLIENT_VERSION);
-            file << std::string("UNIFYSPV2");
-            file << v;
-            file << vTxBlock;
-        }
-        boost::filesystem::rename(tmp, path);
-        fSPVHeadersDirty = false;
-        nLastSPVSave = now;
-        printf("SPV: saved %u headers, %u tx mappings to %s\n", (unsigned)v.size(), (unsigned)vTxBlock.size(), path.string().c_str());
-    } catch (...) { }
+    fSPVHeadersDirty = false;
+    nLastSPVSave = now;
+    if (force)
+    {
+        // shutdown: save synchronously
+        SaveSPVHeadersToFile(v, vTxBlock, true);
+    }
+    else
+    {
+        // background save to avoid stalling UI/net
+        std::thread([v = std::move(v), vTxBlock = std::move(vTxBlock)]() mutable {
+            SaveSPVHeadersToFile(v, vTxBlock, false);
+        }).detach();
+    }
 }
 void SaveSPVHeaders() { SaveSPVHeaders(false); }
 
@@ -118,11 +134,6 @@ bool LoadSPVHeaders()
     if (!fSPV) return false;
     boost::filesystem::path path = SPVHeadersPath();
     if (!boost::filesystem::exists(path)) return false;
-    // Recovery: previous buggy save could corrupt state. Skip auto-load for now.
-    // (User can rescan; clean shutdown saves will be re-enabled once stable.)
-    printf("SPV: found spvheaders.dat but auto-load disabled in this recovery build; deleting\n");
-    try { boost::filesystem::remove(path); } catch (...) { }
-    return false;
     try {
         FILE* f = fopen(path.string().c_str(), "rb");
         if (!f) return false;
