@@ -109,18 +109,26 @@ void SaveSPVHeaders(bool force)
     std::vector<CBlockHeader> v;
     std::vector<std::pair<uint256,uint256> > vTxBlock;
     {
-        LOCK(cs_spvheaders);
-        if (mapSPVHeadersByHeight.empty())
+        bool empty = false;
+        { LOCK(cs_spvheaders); empty = mapSPVHeadersByHeight.empty(); }
+        if (empty)
         {
-            // fallback: try to fill from mapBlockIndex once
-            LOCK(cs_main);
-            for (const auto &kv : mapBlockIndex)
+            std::map<int, CBlockHeader> tmp;
             {
-                CBlockIndex* p = kv.second;
-                if (!p || p == pindexGenesisBlock || p->nHeight <= 0) continue;
-                mapSPVHeadersByHeight[p->nHeight] = p->GetBlockHeader();
+                LOCK(cs_main);
+                for (const auto &kv : mapBlockIndex)
+                {
+                    CBlockIndex* p = kv.second;
+                    if (!p || p == pindexGenesisBlock || p->nHeight <= 0) continue;
+                    tmp[p->nHeight] = p->GetBlockHeader();
+                }
             }
+            LOCK(cs_spvheaders);
+            for (auto &kv : tmp)
+                if (mapSPVHeadersByHeight.find(kv.first) == mapSPVHeadersByHeight.end())
+                    mapSPVHeadersByHeight[kv.first] = kv.second;
         }
+        LOCK(cs_spvheaders);
         v.reserve(mapSPVHeadersByHeight.size());
         for (auto &kv : mapSPVHeadersByHeight)
             v.push_back(kv.second);
