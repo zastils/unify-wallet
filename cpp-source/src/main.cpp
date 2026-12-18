@@ -19,6 +19,12 @@
 #include <boost/filesystem.hpp>
 #include <thread>
 #include <boost/filesystem/fstream.hpp>
+#ifdef __ANDROID__
+#include <android/log.h>
+#define SPV_LOG(...) __android_log_print(ANDROID_LOG_INFO, "UnifySPV", __VA_ARGS__)
+#else
+#define SPV_LOG(...) do{}while(0)
+#endif
 
 using namespace std;
 using namespace boost;
@@ -284,6 +290,7 @@ bool LoadSPVHeaders()
                 }
             }
             printf("SPV: applied %u headers, best=%d\n", nApplied, nBestHeight);
+            SPV_LOG("applied %u headers, best=%d", nApplied, nBestHeight);
             char lbuf[96]; snprintf(lbuf,sizeof(lbuf),"loaded %u/%u best=%d", nApplied,(unsigned)v.size(),nBestHeight); strSPVLoadStatus=lbuf;
         }
         {
@@ -4842,6 +4849,7 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
         }
         nSPVMerkle++;
         strSPVStatus = "merkleblock";
+        SPV_LOG("merkleblock best=%d hdrMap=%zu", (int)nBestHeight, mapSPVHeadersByHeight.size());
         fSPVHeadersDirty = true;
         if (fSPV && (nSPVMerkle % 100 == 0)) {
             CBlockIndex* pStart = pindexBest ? pindexBest : pindexGenesisBlock;
