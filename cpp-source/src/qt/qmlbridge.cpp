@@ -353,18 +353,19 @@ QString QmlWalletBridge::requestSPVRescan()
         nPeers = (int)vNodes.size();
     }
 
-    // True SPV rescan: reset header chain to genesis so merkleblocks are requested again.
-    {
-        LOCK(cs_spvtx);
-        mapSPVTxBlock.clear();
-    }
+    // Non-destructive rescan: relink txs to known blocks, reload filter, request missing blocks.
     if (pwalletMain)
     {
+        std::map<uint256,uint256> txBlockCopy;
+        { LOCK(cs_spvtx); txBlockCopy = mapSPVTxBlock; }
         LOCK(pwalletMain->cs_wallet);
         for (auto &it : pwalletMain->mapWallet)
-            it.second.hashBlock = 0;
+        {
+            auto mi = txBlockCopy.find(it.first);
+            if (mi != txBlockCopy.end())
+                it.second.hashBlock = mi->second;
+        }
     }
-    ResetSPVChainToGenesis();
 
     // Rebuild and resend bloom filter with wallet keys
     CBloomFilter filter(10000, 0.0001, GetRand((uint64_t)-1), BLOOM_UPDATE_P2PUBKEY_ONLY);
@@ -398,11 +399,15 @@ QString QmlWalletBridge::requestSPVRescan()
                 pnode->fRelayTxes = true;
             }
             pnode->PushMessage("filterload", filter);
-            pnode->PushGetBlocks(pindexGenesisBlock, uint256(0));
+            if (pindexBest)
+                pnode->PushGetBlocks(pindexBest, uint256(0));
+            else
+                pnode->PushGetBlocks(pindexGenesisBlock, uint256(0));
             n++;
         }
     }
-    return QString("SPV rescan started from genesis (%1 peer(s), %2 keys). Sync will re-download merkleblocks.").arg(n).arg(nKeys);
+    SaveSPVHeaders(false);
+    return QString("SPV resync requested (%1 peer(s), %2 keys). Relinked txs without resetting chain.").arg(n).arg(nKeys);
 }
 
 void QmlClientBridge::setClientModel(ClientModel *m)
