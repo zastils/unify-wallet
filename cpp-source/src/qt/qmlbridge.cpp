@@ -314,12 +314,27 @@ QString QmlWalletBridge::spvDebug() const
     // (kick removed - was causing connection churn)
     int nPeers = 0; { LOCK(cs_vNodes); nPeers = (int)vNodes.size(); }
     extern std::string strSPVLoadStatus;
-    return QString("SPV on | peers=%1 inv=%2 merkle=%3 headers=%4 tx=%5 | %6 | best=%7 | %8 | %9")
+    extern std::map<uint256, uint256> mapSPVTxBlock;
+    extern CCriticalSection cs_spvtx;
+    int nMapTxBlock = 0;
+    {
+        LOCK(cs_spvtx);
+        nMapTxBlock = (int)mapSPVTxBlock.size();
+    }
+    int nWalletTx = 0, nWalletNoBlock = 0;
+    if (pwalletMain) {
+        LOCK(pwalletMain->cs_wallet);
+        nWalletTx = (int)pwalletMain->mapWallet.size();
+        for (const auto &it : pwalletMain->mapWallet)
+            if (it.second.hashBlock == 0) nWalletNoBlock++;
+    }
+    return QString("SPV on | peers=%1 inv=%2 merkle=%3 headers=%4 tx=%5 | %6 | best=%7 | %8 | %9 | mapTx=%10 wtx=%11 noblk=%12")
         .arg(nPeers).arg(nSPVInv).arg(nSPVMerkle).arg(nSPVHeaders).arg(nSPVTx)
         .arg(QString::fromStdString(strSPVStatus))
         .arg(nBestHeight)
         .arg(spvSaveStatus())
-        .arg(QString::fromStdString(strSPVLoadStatus));
+        .arg(QString::fromStdString(strSPVLoadStatus))
+        .arg(nMapTxBlock).arg(nWalletTx).arg(nWalletNoBlock);
 }
 
 QString QmlWalletBridge::addNode(const QString &node)
