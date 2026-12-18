@@ -318,14 +318,27 @@ ApplicationWindow {
                                 text: spvDbg.text
                             }
                         }
-                        Button {
-                            Layout.fillWidth: compact
-                            text: "Copy debug info"
-                            padding: 10
-                            background: Rectangle { radius: 8; color: parent.down ? "#1796bf" : "#1fb6e6" }
-                            contentItem: Text { text: parent.text; color: "#06131a"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                            onClicked: { debugCopyText.selectAll(); debugCopyText.copy(); debugCopyText.deselect(); }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 10
+                            Button {
+                                Layout.fillWidth: compact
+                                text: "Copy debug info"
+                                padding: 10
+                                background: Rectangle { radius: 8; color: parent.down ? "#1796bf" : "#1fb6e6" }
+                                contentItem: Text { text: parent.text; color: "#06131a"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                onClicked: { debugCopyText.selectAll(); debugCopyText.copy(); debugCopyText.deselect(); }
+                            }
+                            Button {
+                                Layout.fillWidth: compact
+                                text: "Rescan SPV"
+                                padding: 10
+                                background: Rectangle { radius: 8; color: "#182333"; border.color: "#22344a" }
+                                contentItem: Text { text: parent.text; color: "#d7effb"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                onClicked: debugRescanText2.text = wallet.requestSPVRescan()
+                            }
                         }
+                        Text { id: debugRescanText2; text: ""; color: muted; font.pixelSize: 13; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Item { Layout.fillHeight: true }
                     }
                 }
