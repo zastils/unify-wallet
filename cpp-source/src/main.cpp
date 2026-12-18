@@ -67,6 +67,7 @@ std::string strSPVStatus = "idle";
 static bool fSPVHeadersDirty = false;
 static int64 nLastSPVSave = 0;
 std::string strSPVSaveStatus = "not saved";
+std::string strSPVLoadStatus = "not loaded";
 bool fSPVHeadersLoaded = false;
 
 static boost::filesystem::path SPVHeadersPath()
@@ -204,6 +205,7 @@ bool LoadSPVHeaders()
                 nApplied++;
             }
             printf("SPV: applied %u headers, best=%d\n", nApplied, nBestHeight);
+            char lbuf[96]; snprintf(lbuf,sizeof(lbuf),"loaded %u/%u best=%d", nApplied,(unsigned)v.size(),nBestHeight); strSPVLoadStatus=lbuf;
         }
         {
             LOCK(cs_spvtx);

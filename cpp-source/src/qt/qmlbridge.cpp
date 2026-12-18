@@ -274,11 +274,13 @@ QString QmlWalletBridge::spvDebug() const
     // (kick removed - was causing connection churn)
     int nPeers = 0; { LOCK(cs_vNodes); nPeers = (int)vNodes.size(); }
     extern std::string strSPVSaveStatus;
-    return QString("SPV on | peers=%1 inv=%2 merkle=%3 headers=%4 tx=%5 | %6 | best=%7 | %8")
+    extern std::string strSPVLoadStatus;
+    return QString("SPV on | peers=%1 inv=%2 merkle=%3 headers=%4 tx=%5 | %6 | best=%7 | %8 | %9")
         .arg(nPeers).arg(nSPVInv).arg(nSPVMerkle).arg(nSPVHeaders).arg(nSPVTx)
         .arg(QString::fromStdString(strSPVStatus))
         .arg(nBestHeight)
-        .arg(QString::fromStdString(strSPVSaveStatus));
+        .arg(QString::fromStdString(strSPVSaveStatus))
+        .arg(QString::fromStdString(strSPVLoadStatus));
 }
 
 QString QmlWalletBridge::addNode(const QString &node)
