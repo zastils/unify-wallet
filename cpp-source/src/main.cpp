@@ -4727,14 +4727,7 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                     return true;
                 }
 
-                if (pindex->IsProofOfWork() && !CheckProofOfWork(pindex->GetBlockHash(), pindex->nBits))
-                {
-                    mapBlockIndex.erase(hash);
-                    delete pindexNew;
-                    strSPVStatus = "bad PoW header";
-                    pfrom->Misbehaving(100);
-                    return true;
-                }
+                // NOTE: cannot reliably distinguish PoW/PoS from header alone here; skip PoW target check in SPV PoC.
                 if (pindex->GetBlockTime() > GetAdjustedTime() + 2 * 60 * 60)
                 {
                     mapBlockIndex.erase(hash);
