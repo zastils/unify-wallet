@@ -331,7 +331,7 @@ QString QmlWalletBridge::spvDebug() const
     // self-heal: populate hdr map if load didn't (throttled)
     static int64 nLastHdrMapHeal = 0;
     int64 nowHeal = GetTime();
-    if (nHdrMap < nBestHeight && nBestHeight > 0 && (nowHeal - nLastHdrMapHeal > 30))
+    if (nHdrMap < nBestHeight - 5000 && nBestHeight > 0 && (nowHeal - nLastHdrMapHeal > 300))
     {
         nLastHdrMapHeal = nowHeal;
         std::map<int, CBlockHeader> tmp;

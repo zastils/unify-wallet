@@ -21,7 +21,7 @@
 #include <boost/filesystem/fstream.hpp>
 #ifdef __ANDROID__
 #include <android/log.h>
-#define SPV_LOG(...) __android_log_print(ANDROID_LOG_INFO, "UnifySPV", __VA_ARGS__)
+#define SPV_LOG(...) do{}while(0)
 #else
 #define SPV_LOG(...) do{}while(0)
 #endif
