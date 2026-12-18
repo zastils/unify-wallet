@@ -4701,8 +4701,34 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                     pindex->pprev = (*miPrev).second;
                     pindex->nHeight = pindex->pprev->nHeight + 1;
                 }
+                else
+                {
+                    // Unknown prev; don't accept orphan header in SPV
+                    mapBlockIndex.erase(hash);
+                    delete pindexNew;
+                    return true;
+                }
 
-                // Experimental SPV: skip strict PoW/PoS validation here.
+                // Basic header sanity (SPV): PoW blocks must satisfy PoW target.
+                // PoS headers cannot be fully validated without coinstake; accept only if linked to known chain.
+                if (pindex->IsProofOfWork())
+                {
+                    if (!CheckProofOfWork(pindex->GetBlockHash(), pindex->nBits))
+                    {
+                        mapBlockIndex.erase(hash);
+                        delete pindexNew;
+                        strSPVStatus = "bad PoW header";
+                        pfrom->Misbehaving(100);
+                        return true;
+                    }
+                }
+                if (pindex->GetBlockTime() > GetAdjustedTime() + 2 * 60 * 60)
+                {
+                    mapBlockIndex.erase(hash);
+                    delete pindexNew;
+                    strSPVStatus = "header time too new";
+                    return true;
+                }
 
                 if (!pindexBest || pindex->nHeight > pindexBest->nHeight)
                 {
