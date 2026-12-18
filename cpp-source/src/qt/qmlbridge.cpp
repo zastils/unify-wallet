@@ -185,7 +185,7 @@ QString QmlWalletBridge::importWalletFile(const QString &sourcePath)
     if (!QFile::copy(src, dest))
         return QString("Import failed: could not copy file (check permissions/path)");
     QFile::setPermissions(dest, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-    return QString("Wallet imported. Close app completely and reopen, then run SPV rescan. Backup: %1").arg(backup);
+    return QString("Wallet imported. Close app completely and reopen it, then wait for sync (or use Debug/Network rescan if needed). Backup: %1").arg(backup);
 }
 
 QString QmlWalletBridge::aboutText() const
@@ -284,6 +284,19 @@ QString QmlWalletBridge::spvDebug() const
         std::thread([](){ LoadSPVHeaders(); }).detach();
     }
     SaveSPVHeaders(false);
+    // Re-link wallet txs to known block hashes (helps confirmations)
+    if (pwalletMain) {
+        extern std::map<uint256, uint256> mapSPVTxBlock;
+        extern CCriticalSection cs_spvtx;
+        std::map<uint256,uint256> txBlockCopy;
+        { LOCK(cs_spvtx); txBlockCopy = mapSPVTxBlock; }
+        LOCK(pwalletMain->cs_wallet);
+        for (auto &it : pwalletMain->mapWallet) {
+            auto mi = txBlockCopy.find(it.first);
+            if (mi != txBlockCopy.end() && it.second.hashBlock != mi->second)
+                it.second.hashBlock = mi->second;
+        }
+    }
     extern int nSPVInv, nSPVMerkle, nSPVHeaders, nSPVTx;
     extern std::string strSPVStatus;
     if (!fSPV) return QString("SPV off");
