@@ -9,7 +9,7 @@ ApplicationWindow {
     height: 760
     minimumWidth: compact ? 320 : 980
     minimumHeight: compact ? 480 : 640
-    title: "Unify Wallet"
+    title: "Unify Wallet (Experimental SPV)"
     color: bg
 
     palette.window: "#0b1118"
@@ -770,6 +770,7 @@ ApplicationWindow {
             spacing: 14
             Image { source: "../bitcoin.png"; width: 72; height: 72; fillMode: Image.PreserveAspectFit; anchors.horizontalCenter: parent.horizontalCenter; smooth: true }
             Text { text: "Unify Wallet"; color: "#8fd3ee"; font.pixelSize: 24; font.bold: true; anchors.horizontalCenter: parent.horizontalCenter }
+            Text { text: "Experimental SPV"; color: "#f2c18a"; font.pixelSize: 12; anchors.horizontalCenter: parent.horizontalCenter }
             Text { text: "Loading wallet data..."; color: "#93a7bf"; font.pixelSize: 14; anchors.horizontalCenter: parent.horizontalCenter }
         }
     }
