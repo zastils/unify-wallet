@@ -349,6 +349,20 @@ QString QmlWalletBridge::spvDebug() const
             nHdrMap = (int)mapSPVHeadersByHeight.size();
         }
     }
+    // self-heal: relink wallet txs to known block hashes
+    if (pwalletMain && nMapTxBlock > 0)
+    {
+        std::map<uint256,uint256> txBlockCopy;
+        { LOCK(cs_spvtx); txBlockCopy = mapSPVTxBlock; }
+        LOCK(pwalletMain->cs_wallet);
+        for (auto &it : pwalletMain->mapWallet)
+        {
+            if (it.second.hashBlock != 0) continue;
+            auto mi = txBlockCopy.find(it.first);
+            if (mi != txBlockCopy.end())
+                it.second.hashBlock = mi->second;
+        }
+    }
     int nWalletTx = 0, nWalletNoBlock = 0, nDepth=-1, nBlkHeight=-1;
     if (pwalletMain) {
         LOCK(pwalletMain->cs_wallet);
@@ -450,15 +464,12 @@ QString QmlWalletBridge::requestSPVRescan()
                 pnode->fRelayTxes = true;
             }
             pnode->PushMessage("filterload", filter);
-            if (pindexBest)
-                pnode->PushGetBlocks(pindexBest, uint256(0));
-            else
-                pnode->PushGetBlocks(pindexGenesisBlock, uint256(0));
+            pnode->PushGetBlocks(pindexGenesisBlock, uint256(0));
             n++;
         }
     }
     SaveSPVHeaders(false);
-    return QString("SPV resync requested (%1 peer(s), %2 keys). Relinked txs without resetting chain.").arg(n).arg(nKeys);
+    return QString("SPV resync requested from genesis (%1 peer(s), %2 keys). Relinked txs without resetting chain.").arg(n).arg(nKeys);
 }
 
 void QmlClientBridge::setClientModel(ClientModel *m)
