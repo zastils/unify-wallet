@@ -109,24 +109,29 @@ void SaveSPVHeaders(bool force)
     {
         LOCK(cs_main);
         if (!pindexBest) return;
-        // Collect best-chain headers by height (robust if pprev links are broken)
+        // Collect headers by height. Prefer best-chain pprev walk, but also follow
+        // hashPrevBlock links and fill from mapBlockIndex to survive broken pprev.
         std::map<int, CBlockHeader> byHeight;
-        // First pass: walk pprev from best
-        for (CBlockIndex* p = pindexBest; p && p != pindexGenesisBlock; p = p->pprev)
+        for (CBlockIndex* p = pindexBest; p && p != pindexGenesisBlock; )
         {
-            if (p->nHeight > 0) byHeight[p->nHeight] = p->GetBlockHeader();
-        }
-        // Fill gaps from mapBlockIndex (best-effort: prefer any header at missing height)
-        if ((int)byHeight.size() < pindexBest->nHeight)
-        {
-            for (const auto &kv : mapBlockIndex)
+            if (p->nHeight > 0 && byHeight.find(p->nHeight) == byHeight.end())
+                byHeight[p->nHeight] = p->GetBlockHeader();
+            CBlockIndex* next = p->pprev;
+            if (!next)
             {
-                CBlockIndex* p = kv.second;
-                if (!p || p == pindexGenesisBlock) continue;
-                if (p->nHeight <= 0 || p->nHeight > pindexBest->nHeight) continue;
-                if (byHeight.find(p->nHeight) == byHeight.end())
-                    byHeight[p->nHeight] = p->GetBlockHeader();
+                std::map<uint256, CBlockIndex*>::iterator miPrev = mapBlockIndex.find(p->GetBlockHeader().hashPrevBlock);
+                if (miPrev != mapBlockIndex.end()) next = miPrev->second;
             }
+            p = next;
+        }
+        // Fill gaps / include remaining known headers (best effort)
+        for (const auto &kv : mapBlockIndex)
+        {
+            CBlockIndex* p = kv.second;
+            if (!p || p == pindexGenesisBlock) continue;
+            if (p->nHeight <= 0) continue;
+            if (byHeight.find(p->nHeight) == byHeight.end())
+                byHeight[p->nHeight] = p->GetBlockHeader();
         }
         for (auto &kv : byHeight)
             v.push_back(kv.second);
@@ -182,46 +187,57 @@ bool LoadSPVHeaders()
         {
             LOCK(cs_main);
             unsigned int nApplied = 0;
-            for (const CBlockHeader& h : v)
+            // Multi-pass: headers may be out of order
+            bool progress = true;
+            std::vector<char> applied(v.size(), 0);
+            while (progress)
             {
-                uint256 hash = h.GetHash();
-                if (mapBlockIndex.count(hash)) { nApplied++; continue; }
-                std::map<uint256, CBlockIndex*>::iterator miPrev = mapBlockIndex.find(h.hashPrevBlock);
-                if (miPrev == mapBlockIndex.end()) continue;
-                CBlockIndex* pindexNew = new CBlockIndex();
-                CBlockIndex* &pindex = mapBlockIndex[hash];
-                pindex = pindexNew;
-                pindex->phashBlock = &mapBlockIndex.find(hash)->first;
-                pindex->pprev = (*miPrev).second;
-                pindex->pnext = NULL;
-                pindex->nHeight = pindex->pprev->nHeight + 1;
-                pindex->nFile = 0;
-                pindex->nDataPos = 0;
-                pindex->nUndoPos = 0;
-                pindex->nChainWork = 0;
-                pindex->nMint = 0;
-                pindex->nMoneySupply = 0;
-                pindex->nFlags = 0;
-                pindex->nStakeModifier = 0;
-                pindex->nStakeModifierChecksum = 0;
-                pindex->hashProof = 0;
-                pindex->prevoutStake.SetNull();
-                pindex->nStakeTime = 0;
-                pindex->nTx = 0;
-                pindex->nChainTx = 0;
-                pindex->nStatus = 0;
-                pindex->nVersion = h.nVersion;
-                pindex->hashMerkleRoot = h.hashMerkleRoot;
-                pindex->nTime = h.nTime;
-                pindex->nBits = h.nBits;
-                pindex->nNonce = h.nNonce;
-                if (!pindexBest || pindex->nHeight > pindexBest->nHeight)
+                progress = false;
+                for (size_t i = 0; i < v.size(); i++)
                 {
-                    pindexBest = pindex;
-                    hashBestChain = pindex->GetBlockHash();
-                    nBestHeight = pindexBest->nHeight;
+                    if (applied[i]) continue;
+                    const CBlockHeader& h = v[i];
+                    uint256 hash = h.GetHash();
+                    if (mapBlockIndex.count(hash)) { applied[i] = 1; nApplied++; continue; }
+                    std::map<uint256, CBlockIndex*>::iterator miPrev = mapBlockIndex.find(h.hashPrevBlock);
+                    if (miPrev == mapBlockIndex.end()) continue;
+                    CBlockIndex* pindexNew = new CBlockIndex();
+                    CBlockIndex* &pindex = mapBlockIndex[hash];
+                    pindex = pindexNew;
+                    pindex->phashBlock = &mapBlockIndex.find(hash)->first;
+                    pindex->pprev = (*miPrev).second;
+                    pindex->pnext = NULL;
+                    pindex->nHeight = pindex->pprev->nHeight + 1;
+                    pindex->nFile = 0;
+                    pindex->nDataPos = 0;
+                    pindex->nUndoPos = 0;
+                    pindex->nChainWork = 0;
+                    pindex->nMint = 0;
+                    pindex->nMoneySupply = 0;
+                    pindex->nFlags = 0;
+                    pindex->nStakeModifier = 0;
+                    pindex->nStakeModifierChecksum = 0;
+                    pindex->hashProof = 0;
+                    pindex->prevoutStake.SetNull();
+                    pindex->nStakeTime = 0;
+                    pindex->nTx = 0;
+                    pindex->nChainTx = 0;
+                    pindex->nStatus = 0;
+                    pindex->nVersion = h.nVersion;
+                    pindex->hashMerkleRoot = h.hashMerkleRoot;
+                    pindex->nTime = h.nTime;
+                    pindex->nBits = h.nBits;
+                    pindex->nNonce = h.nNonce;
+                    if (!pindexBest || pindex->nHeight > pindexBest->nHeight)
+                    {
+                        pindexBest = pindex;
+                        hashBestChain = pindex->GetBlockHash();
+                        nBestHeight = pindexBest->nHeight;
+                    }
+                    applied[i] = 1;
+                    nApplied++;
+                    progress = true;
                 }
-                nApplied++;
             }
             printf("SPV: applied %u headers, best=%d\n", nApplied, nBestHeight);
             char lbuf[96]; snprintf(lbuf,sizeof(lbuf),"loaded %u/%u best=%d", nApplied,(unsigned)v.size(),nBestHeight); strSPVLoadStatus=lbuf;

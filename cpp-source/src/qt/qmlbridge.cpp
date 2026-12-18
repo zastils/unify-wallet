@@ -266,13 +266,24 @@ bool QmlWalletBridge::spvMode() const
 QString QmlWalletBridge::spvSaveStatus() const
 {
     extern int64 nLastSPVSave;
-    if (nLastSPVSave <= 0) return QString("not saved");
-    int64 secs = GetTime() - nLastSPVSave;
-    if (secs < 60) return QString("saved just now");
-    int mins = (int)(secs / 60);
-    if (mins < 60) return QString("saved %1 min ago").arg(mins);
-    int hrs = mins / 60;
-    return QString("saved %1 hr%2 ago").arg(hrs).arg(hrs == 1 ? "" : "s");
+    extern std::string strSPVSaveStatus;
+    QString count = QString::fromStdString(strSPVSaveStatus);
+    QString when;
+    if (nLastSPVSave <= 0) when = QString("not saved");
+    else {
+        int64 secs = GetTime() - nLastSPVSave;
+        if (secs < 60) when = QString("saved just now");
+        else {
+            int mins = (int)(secs / 60);
+            if (mins < 60) when = QString("saved %1 min ago").arg(mins);
+            else { int hrs = mins / 60; when = QString("saved %1 hr%2 ago").arg(hrs).arg(hrs == 1 ? "" : "s"); }
+        }
+    }
+    if (count.isEmpty()) return when;
+    // include count if present
+    if (count.contains("saved ") || count.contains("save "))
+        return when + " (" + count + ")";
+    return when;
 }
 
 QString QmlWalletBridge::spvDebug() const
