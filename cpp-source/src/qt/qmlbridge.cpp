@@ -35,27 +35,7 @@ void QmlWalletBridge::setWalletModel(WalletModel *m)
     extern bool fSPVHeadersLoaded;
     if (fSPV && !fSPVHeadersLoaded) {
         fSPVHeadersLoaded = true;
-        std::thread([](){
-            LoadSPVHeaders();
-            // kick block requests after load (retry until peers connected)
-            extern CBlockIndex* pindexBest;
-            extern CBlockIndex* pindexGenesisBlock;
-            for (int tries=0; tries<30; tries++) {
-                {
-                    LOCK(cs_vNodes);
-                    if (!vNodes.empty()) {
-                        for (CNode* pnode : vNodes) {
-                            if (pindexBest)
-                                pnode->PushGetBlocks(pindexBest, uint256(0));
-                            else if (pindexGenesisBlock)
-                                pnode->PushGetBlocks(pindexGenesisBlock, uint256(0));
-                        }
-                        break;
-                    }
-                }
-                MilliSleep(2000);
-            }
-        }).detach();
+        std::thread([](){ LoadSPVHeaders(); }).detach();
     }
     refresh();
 }
@@ -318,27 +298,7 @@ QString QmlWalletBridge::spvDebug() const
     extern bool fSPVHeadersLoaded;
     if (fSPV && !fSPVHeadersLoaded) {
         fSPVHeadersLoaded = true;
-        std::thread([](){
-            LoadSPVHeaders();
-            // kick block requests after load (retry until peers connected)
-            extern CBlockIndex* pindexBest;
-            extern CBlockIndex* pindexGenesisBlock;
-            for (int tries=0; tries<30; tries++) {
-                {
-                    LOCK(cs_vNodes);
-                    if (!vNodes.empty()) {
-                        for (CNode* pnode : vNodes) {
-                            if (pindexBest)
-                                pnode->PushGetBlocks(pindexBest, uint256(0));
-                            else if (pindexGenesisBlock)
-                                pnode->PushGetBlocks(pindexGenesisBlock, uint256(0));
-                        }
-                        break;
-                    }
-                }
-                MilliSleep(2000);
-            }
-        }).detach();
+        std::thread([](){ LoadSPVHeaders(); }).detach();
     }
     // no heavy save/relink on UI thread
     extern int nSPVInv, nSPVMerkle, nSPVHeaders, nSPVTx;

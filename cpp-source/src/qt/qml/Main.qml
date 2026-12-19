@@ -805,8 +805,7 @@ ApplicationWindow {
                                 onClicked: spvRescanResult.text = wallet.importWalletFile(importPathField.text)
                             }
                         }
-                        // One-shot load trigger (spvDebug() starts async header load). No repeated polling.
-                        Timer { interval: 1500; running: wallet.spvMode; repeat: false; onTriggered: { spvDbg.text = wallet.spvDebug(); loadingOverlay.visible = false } }
+                        // No UI-thread polling/timers (caused freezes). Header load is triggered in C++ on wallet init.
                         Item { Layout.fillHeight: true }
                     }
                     }
