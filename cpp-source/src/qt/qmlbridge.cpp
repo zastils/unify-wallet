@@ -36,6 +36,16 @@ void QmlWalletBridge::setWalletModel(WalletModel *m)
     if (fSPV && !fSPVHeadersLoaded) {
         fSPVHeadersLoaded = true;
         std::thread([](){ LoadSPVHeaders(); }).detach();
+        std::thread([](){
+            MilliSleep(45000);
+            if (!pwalletMain) return;
+            int nTx=0,nHB=0;
+            { LOCK(pwalletMain->cs_wallet); nTx=(int)pwalletMain->mapWallet.size(); for (auto &it: pwalletMain->mapWallet) if (it.second.hashBlock!=0) nHB++; }
+            int64_t nBal=pwalletMain->GetBalance();
+            int64_t nUnconf=pwalletMain->GetUnconfirmedBalance();
+            int64_t nImm=pwalletMain->GetImmatureBalance();
+            printf("SPV: walletdiag tx=%d hashBlock=%d bal=%lld unconf=%lld imm=%lld\n", nTx,nHB,(long long)nBal,(long long)nUnconf,(long long)nImm);
+        }).detach();
     }
     refresh();
 }
@@ -300,6 +310,16 @@ QString QmlWalletBridge::spvDebug() const
     if (fSPV && !fSPVHeadersLoaded) {
         fSPVHeadersLoaded = true;
         std::thread([](){ LoadSPVHeaders(); }).detach();
+        std::thread([](){
+            MilliSleep(45000);
+            if (!pwalletMain) return;
+            int nTx=0,nHB=0;
+            { LOCK(pwalletMain->cs_wallet); nTx=(int)pwalletMain->mapWallet.size(); for (auto &it: pwalletMain->mapWallet) if (it.second.hashBlock!=0) nHB++; }
+            int64_t nBal=pwalletMain->GetBalance();
+            int64_t nUnconf=pwalletMain->GetUnconfirmedBalance();
+            int64_t nImm=pwalletMain->GetImmatureBalance();
+            printf("SPV: walletdiag tx=%d hashBlock=%d bal=%lld unconf=%lld imm=%lld\n", nTx,nHB,(long long)nBal,(long long)nUnconf,(long long)nImm);
+        }).detach();
     }
     // no heavy save/relink on UI thread
     extern int nSPVInv, nSPVMerkle, nSPVHeaders, nSPVTx;
