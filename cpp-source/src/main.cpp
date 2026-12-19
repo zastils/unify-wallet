@@ -390,61 +390,68 @@ bool LoadSPVHeaders()
         printf("SPV: parsed spvheaders.dat ok (%u headers, %u tx mappings) - applying\n", (unsigned)v.size(), (unsigned)vTxBlock.size());
         fSPVHeadersLoaded = true;
         {
-            LOCK(cs_main);
             unsigned int nApplied = 0;
-            // Multi-pass (limited) for out-of-order headers
+            // Multi-pass (limited) for out-of-order headers; release cs_main periodically to avoid UI freeze
             std::vector<char> applied(v.size(), 0);
             for (int pass = 0; pass < 50; pass++)
             {
                 bool progress = false;
-                for (size_t i = 0; i < v.size(); i++)
+                for (size_t b = 0; b < v.size(); b += 2000)
                 {
-                    if (applied[i]) continue;
-                    const CBlockHeader& h = v[i];
-                    uint256 hash = h.GetHash();
-                    if (mapBlockIndex.count(hash)) { applied[i] = 1; nApplied++; continue; }
-                    std::map<uint256, CBlockIndex*>::iterator miPrev = mapBlockIndex.find(h.hashPrevBlock);
-                    if (miPrev == mapBlockIndex.end()) continue;
-                    CBlockIndex* pindexNew = new CBlockIndex();
-                    CBlockIndex* &pindex = mapBlockIndex[hash];
-                    pindex = pindexNew;
-                    pindex->phashBlock = &mapBlockIndex.find(hash)->first;
-                    pindex->pprev = (*miPrev).second;
-                    pindex->pnext = NULL;
-                    if (pindex->pprev)
-                        pindex->pprev->pnext = pindex;
-                    pindex->nHeight = pindex->pprev->nHeight + 1;
-                    pindex->nFile = 0;
-                    pindex->nDataPos = 0;
-                    pindex->nUndoPos = 0;
-                    pindex->nChainWork = 0;
-                    pindex->nMint = 0;
-                    pindex->nMoneySupply = 0;
-                    pindex->nFlags = 0;
-                    pindex->nStakeModifier = 0;
-                    pindex->nStakeModifierChecksum = 0;
-                    pindex->hashProof = 0;
-                    pindex->prevoutStake.SetNull();
-                    pindex->nStakeTime = 0;
-                    pindex->nTx = 0;
-                    pindex->nChainTx = 0;
-                    pindex->nStatus = 0;
-                    pindex->nVersion = h.nVersion;
-                    pindex->hashMerkleRoot = h.hashMerkleRoot;
-                    pindex->nTime = h.nTime;
-                    pindex->nBits = h.nBits;
-                    pindex->nNonce = h.nNonce;
-                    if (!pindexBest || pindex->nHeight > pindexBest->nHeight)
+                    size_t bend = std::min(b + (size_t)2000, v.size());
                     {
-                        CBlockIndex* p = pindex;
-                        while (p && p->pprev) { p->pprev->pnext = p; p = p->pprev; }
-                        pindexBest = pindex;
-                        hashBestChain = pindex->GetBlockHash();
-                        nBestHeight = pindexBest->nHeight;
+                        LOCK(cs_main);
+                        for (size_t i = b; i < bend; i++)
+                        {
+                            if (applied[i]) continue;
+                            const CBlockHeader& h = v[i];
+                            uint256 hash = h.GetHash();
+                            if (mapBlockIndex.count(hash)) { applied[i] = 1; nApplied++; continue; }
+                            std::map<uint256, CBlockIndex*>::iterator miPrev = mapBlockIndex.find(h.hashPrevBlock);
+                            if (miPrev == mapBlockIndex.end()) continue;
+                            CBlockIndex* pindexNew = new CBlockIndex();
+                            CBlockIndex* &pindex = mapBlockIndex[hash];
+                            pindex = pindexNew;
+                            pindex->phashBlock = &mapBlockIndex.find(hash)->first;
+                            pindex->pprev = (*miPrev).second;
+                            pindex->pnext = NULL;
+                            if (pindex->pprev)
+                                pindex->pprev->pnext = pindex;
+                            pindex->nHeight = pindex->pprev->nHeight + 1;
+                            pindex->nFile = 0;
+                            pindex->nDataPos = 0;
+                            pindex->nUndoPos = 0;
+                            pindex->nChainWork = 0;
+                            pindex->nMint = 0;
+                            pindex->nMoneySupply = 0;
+                            pindex->nFlags = 0;
+                            pindex->nStakeModifier = 0;
+                            pindex->nStakeModifierChecksum = 0;
+                            pindex->hashProof = 0;
+                            pindex->prevoutStake.SetNull();
+                            pindex->nStakeTime = 0;
+                            pindex->nTx = 0;
+                            pindex->nChainTx = 0;
+                            pindex->nStatus = 0;
+                            pindex->nVersion = h.nVersion;
+                            pindex->hashMerkleRoot = h.hashMerkleRoot;
+                            pindex->nTime = h.nTime;
+                            pindex->nBits = h.nBits;
+                            pindex->nNonce = h.nNonce;
+                            if (!pindexBest || pindex->nHeight > pindexBest->nHeight)
+                            {
+                                CBlockIndex* p = pindex;
+                                while (p && p->pprev) { p->pprev->pnext = p; p = p->pprev; }
+                                pindexBest = pindex;
+                                hashBestChain = pindex->GetBlockHash();
+                                nBestHeight = pindexBest->nHeight;
+                            }
+                            applied[i] = 1;
+                            nApplied++;
+                            progress = true;
+                        }
                     }
-                    applied[i] = 1;
-                    nApplied++;
-                    progress = true;
+                    MilliSleep(1);
                 }
                 if (!progress) break;
             }
