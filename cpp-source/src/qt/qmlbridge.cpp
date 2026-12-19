@@ -47,8 +47,9 @@ double QmlWalletBridge::unconfirmed() const { return walletModel ? toCoins(walle
 void QmlWalletBridge::refresh()
 {
     if (walletModel) {
-        // Staking heuristic: stake > 0 or wallet unlocked for staking
-        m_staking = walletModel->getEncryptionStatus() != WalletModel::Locked && walletModel->getStake() > 0;
+        // Staking heuristic: stake > 0 or wallet unlocked for staking (never in SPV)
+        extern bool fSPV;
+        m_staking = !fSPV && walletModel->getEncryptionStatus() != WalletModel::Locked && walletModel->getStake() > 0;
         m_locked = walletModel->getEncryptionStatus() == WalletModel::Locked;
         // pick latest receiving address
         AddressTableModel *am = walletModel->getAddressTableModel();
