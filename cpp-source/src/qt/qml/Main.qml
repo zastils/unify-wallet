@@ -805,9 +805,8 @@ ApplicationWindow {
                                 onClicked: spvRescanResult.text = wallet.importWalletFile(importPathField.text)
                             }
                         }
-                        // SPV debug polling disabled for performance
-                        // Timer { id: spvPoll; interval: 20000; running: wallet.spvMode; repeat: true; triggeredOnStart: false; onTriggered: { spvDbg.text = wallet.spvDebug(); if (blocksText) blocksText.text = String(client.blocks || 0) + "  (" + (wallet.spvSaveStatus || "not saved") + ")"; loadingOverlay.visible = false } }
-                        // Timer { interval: 800; running: wallet.spvMode; repeat: false; onTriggered: { spvDbg.text = wallet.spvDebug(); if (blocksText) blocksText.text = String(client.blocks || 0) + "  (" + (wallet.spvSaveStatus || "not saved") + ")"; loadingOverlay.visible = false } }
+                        // One-shot load trigger (spvDebug() starts async header load). No repeated polling.
+                        Timer { interval: 1500; running: wallet.spvMode; repeat: false; onTriggered: { spvDbg.text = wallet.spvDebug(); loadingOverlay.visible = false } }
                         Item { Layout.fillHeight: true }
                     }
                     }
