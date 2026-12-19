@@ -112,6 +112,41 @@ void SaveSPVHeaders(bool force)
         if (!fSPVHeadersDirty) return;
         if (now - nLastSPVSave < 300) return; // every 5 min max
     }
+    // Merge disk checkpoint into memory if memory is behind
+    try {
+        boost::filesystem::path path = SPVHeadersPath();
+        if (boost::filesystem::exists(path)) {
+            int hdrMapSize = 0;
+            { LOCK(cs_spvheaders); hdrMapSize = (int)mapSPVHeadersByHeight.size(); }
+            FILE* f = fopen(path.string().c_str(), "rb");
+            if (f) {
+                CAutoFile file(f, SER_DISK, CLIENT_VERSION);
+                std::string magic; std::vector<CBlockHeader> vold; std::vector<std::pair<uint256,uint256> > vTxOld;
+                file >> magic; file >> vold;
+                if (magic == "UNIFYSPV2") { try { file >> vTxOld; } catch (...) {} }
+                if ((int)vold.size() > hdrMapSize) {
+                    // rebuild heights from contiguous chain
+                    std::map<uint256, CBlockHeader> byHash;
+                    for (auto &h : vold) byHash[h.GetHash()] = h;
+                    std::map<uint256, uint256> nextByPrev;
+                    for (auto &h : vold) nextByPrev[h.hashPrevBlock] = h.GetHash();
+                    uint256 cur = pindexGenesisBlock ? pindexGenesisBlock->GetBlockHash() : uint256(0);
+                    int height = 0;
+                    LOCK(cs_spvheaders);
+                    while (nextByPrev.count(cur)) {
+                        uint256 child = nextByPrev[cur];
+                        auto itH = byHash.find(child);
+                        if (itH == byHash.end()) break;
+                        height++;
+                        if (mapSPVHeadersByHeight.find(height) == mapSPVHeadersByHeight.end())
+                            mapSPVHeadersByHeight[height] = itH->second;
+                        cur = child;
+                    }
+                }
+            }
+        }
+    } catch (...) {}
+
     std::vector<CBlockHeader> v;
     std::vector<std::pair<uint256,uint256> > vTxBlock;
     {
@@ -147,26 +182,26 @@ void SaveSPVHeaders(bool force)
         for (auto &kv : mapSPVHeadersByHeight)
             v.push_back(kv.second);
     }
-    // Skip saving if it would shrink checkpoint badly
-    if ((int)v.size() < 1000 || ((int)v.size() < nBestHeight / 2 && nBestHeight > 1000)) {
-        // try merge with existing file
-        try {
-            boost::filesystem::path path = SPVHeadersPath();
-            if (boost::filesystem::exists(path)) {
-                FILE* f = fopen(path.string().c_str(), "rb");
-                if (f) {
-                    CAutoFile file(f, SER_DISK, CLIENT_VERSION);
-                    std::string magic; std::vector<CBlockHeader> vold;
-                    file >> magic; file >> vold;
-                    if ((int)vold.size() > (int)v.size()) {
-                        // keep old bigger checkpoint
-                        strSPVSaveStatus = "save skipped (kept larger checkpoint)";
-                        return;
-                    }
+    // Never overwrite a larger on-disk checkpoint with a smaller in-memory one
+    try {
+        boost::filesystem::path path = SPVHeadersPath();
+        if (boost::filesystem::exists(path)) {
+            FILE* f = fopen(path.string().c_str(), "rb");
+            if (f) {
+                CAutoFile file(f, SER_DISK, CLIENT_VERSION);
+                std::string magic; std::vector<CBlockHeader> vold; std::vector<std::pair<uint256,uint256> > vTxOld;
+                file >> magic; file >> vold;
+                if (magic == "UNIFYSPV2") { try { file >> vTxOld; } catch (...) {} }
+                if ((int)vold.size() > (int)v.size()) {
+                    strSPVSaveStatus = "save skipped (kept larger checkpoint)";
+                    return;
                 }
             }
-        } catch (...) {}
-        strSPVSaveStatus = "save skipped (small)";
+        }
+    } catch (...) {}
+    // Also avoid tiny startup checkpoints
+    if ((int)v.size() < 5000) {
+        strSPVSaveStatus = "save skipped (too small)";
         return;
     }
     {
