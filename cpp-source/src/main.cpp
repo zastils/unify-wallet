@@ -110,7 +110,7 @@ void SaveSPVHeaders(bool force)
     if (!force)
     {
         if (!fSPVHeadersDirty) return;
-        if (now - nLastSPVSave < 300) return; // every 5 min max
+        if (now - nLastSPVSave < 60) return; // every 1 min max
     }
     // Merge disk checkpoint into memory if memory is behind
     try {
