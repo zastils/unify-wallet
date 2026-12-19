@@ -328,44 +328,7 @@ QString QmlWalletBridge::spvDebug() const
         LOCK(cs_spvheaders);
         nHdrMap = (int)mapSPVHeadersByHeight.size();
     }
-    // self-heal: populate hdr map if load didn't (throttled)
-    static int64 nLastHdrMapHeal = 0;
-    int64 nowHeal = GetTime();
-    if (nHdrMap < nBestHeight - 5000 && nBestHeight > 0 && (nowHeal - nLastHdrMapHeal > 300))
-    {
-        nLastHdrMapHeal = nowHeal;
-        std::map<int, CBlockHeader> tmp;
-        {
-            LOCK(cs_main);
-            for (const auto &kv : mapBlockIndex)
-            {
-                CBlockIndex* p = kv.second;
-                if (p && p != pindexGenesisBlock && p->nHeight > 0)
-                    tmp[p->nHeight] = p->GetBlockHeader();
-            }
-        }
-        if ((int)tmp.size() > nHdrMap)
-        {
-            LOCK(cs_spvheaders);
-            for (auto &kv : tmp)
-                mapSPVHeadersByHeight[kv.first] = kv.second;
-            nHdrMap = (int)mapSPVHeadersByHeight.size();
-        }
-    }
-    // self-heal: relink wallet txs to known block hashes
-    if (pwalletMain && nMapTxBlock > 0)
-    {
-        std::map<uint256,uint256> txBlockCopy;
-        { LOCK(cs_spvtx); txBlockCopy = mapSPVTxBlock; }
-        LOCK(pwalletMain->cs_wallet);
-        for (auto &it : pwalletMain->mapWallet)
-        {
-            if (it.second.hashBlock != 0) continue;
-            auto mi = txBlockCopy.find(it.first);
-            if (mi != txBlockCopy.end())
-                it.second.hashBlock = mi->second;
-        }
-    }
+    // (self-heal removed from UI poll path - too heavy)
     int nWalletTx = 0, nWalletNoBlock = 0, nDepth=-1, nBlkHeight=-1;
     if (pwalletMain) {
         LOCK(pwalletMain->cs_wallet);
