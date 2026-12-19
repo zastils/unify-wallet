@@ -459,7 +459,9 @@ bool LoadSPVHeaders()
             }
         }
         printf("SPV: loaded %u headers, %u tx mappings, best=%d\n", (unsigned)v.size(), (unsigned)vTxBlock.size(), nBestHeight);
-        if (pwalletMain) {
+        std::thread([](){
+            MilliSleep(30000);
+            if (!pwalletMain) return;
             int nTx=0,nHB=0;
             {
                 LOCK(pwalletMain->cs_wallet);
@@ -470,7 +472,7 @@ bool LoadSPVHeaders()
             int64_t nUnconf = pwalletMain->GetUnconfirmedBalance();
             int64_t nImm = pwalletMain->GetImmatureBalance();
             printf("SPV: walletdiag tx=%d hashBlock=%d bal=%lld unconf=%lld imm=%lld\n", nTx,nHB,(long long)nBal,(long long)nUnconf,(long long)nImm);
-        }
+        }).detach();
         // Kick peers to request blocks after resume
         {
             LOCK(cs_vNodes);
