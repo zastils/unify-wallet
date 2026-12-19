@@ -829,6 +829,8 @@ ApplicationWindow {
             Text { text: "Experimental SPV"; color: "#f2c18a"; font.pixelSize: 12; anchors.horizontalCenter: parent.horizontalCenter }
             Text { text: "Loading wallet data..."; color: "#93a7bf"; font.pixelSize: 14; anchors.horizontalCenter: parent.horizontalCenter }
         }
+        Timer { interval: 1500; running: true; repeat: false; onTriggered: loadingOverlay.visible = false }
+        MouseArea { anchors.fill: parent; onClicked: loadingOverlay.visible = false }
     }
 
     Dialog {
