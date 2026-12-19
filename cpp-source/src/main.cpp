@@ -4892,6 +4892,8 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
         strSPVStatus = "merkleblock";
         if ((nSPVMerkle % 1000) == 0)
             SPV_LOG("merkleblock best=%d hdrMap=%zu", (int)nBestHeight, mapSPVHeadersByHeight.size());
+        if ((nSPVMerkle % 200) == 0)
+            SaveSPVHeaders(false);
         fSPVHeadersDirty = true;
         if (fSPV && (nSPVMerkle % 100 == 0)) {
             CBlockIndex* pStart = pindexBest ? pindexBest : pindexGenesisBlock;
