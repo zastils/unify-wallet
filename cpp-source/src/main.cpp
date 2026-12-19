@@ -1412,7 +1412,9 @@ return GetDepthInMainChain(pindexRet) + pindexBest->nHeight - 1;
 
 int CMerkleTx::GetDepthInMainChainINTERNAL(CBlockIndex* &pindexRet) const
 {
-    if (hashBlock == 0 || nIndex == -1)
+    if (hashBlock == 0)
+        return 0;
+    if (nIndex == -1 && !fSPV)
         return 0;
 
     // Find the block it claims to be in
@@ -1426,9 +1428,13 @@ int CMerkleTx::GetDepthInMainChainINTERNAL(CBlockIndex* &pindexRet) const
     // Make sure the merkle branch connects to this block
     if (!fMerkleVerified)
     {
-        if (CBlock::CheckMerkleBranch(GetHash(), vMerkleBranch, nIndex) != pindex->hashMerkleRoot)
+        if (fSPV) {
+            // Experimental SPV: trust tx->block mapping from filtered block sync
+            fMerkleVerified = true;
+        } else if (CBlock::CheckMerkleBranch(GetHash(), vMerkleBranch, nIndex) != pindex->hashMerkleRoot)
             return 0;
-        fMerkleVerified = true;
+        else
+            fMerkleVerified = true;
     }
 
     pindexRet = pindex;
