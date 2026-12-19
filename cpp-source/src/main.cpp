@@ -460,18 +460,16 @@ bool LoadSPVHeaders()
         }
         printf("SPV: loaded %u headers, %u tx mappings, best=%d\n", (unsigned)v.size(), (unsigned)vTxBlock.size(), nBestHeight);
         if (pwalletMain) {
-            LOCK(pwalletMain->cs_wallet);
-            int nTx=0,nHB=0,nDepth=0; int64_t nBal=0, nUnconf=0, nImm=0;
-            for (auto &it : pwalletMain->mapWallet) {
-                nTx++;
-                if (it.second.hashBlock != 0) nHB++;
-                int d = it.second.GetDepthInMainChain();
-                if (d > 0) nDepth++;
+            int nTx=0,nHB=0;
+            {
+                LOCK(pwalletMain->cs_wallet);
+                nTx = (int)pwalletMain->mapWallet.size();
+                for (auto &it : pwalletMain->mapWallet) if (it.second.hashBlock != 0) nHB++;
             }
-            nBal = pwalletMain->GetBalance();
-            nUnconf = pwalletMain->GetUnconfirmedBalance();
-            nImm = pwalletMain->GetImmatureBalance();
-            printf("SPV: walletdiag tx=%d hashBlock=%d depth>0=%d bal=%lld unconf=%lld imm=%lld\n", nTx,nHB,nDepth,(long long)nBal,(long long)nUnconf,(long long)nImm);
+            int64_t nBal = pwalletMain->GetBalance();
+            int64_t nUnconf = pwalletMain->GetUnconfirmedBalance();
+            int64_t nImm = pwalletMain->GetImmatureBalance();
+            printf("SPV: walletdiag tx=%d hashBlock=%d bal=%lld unconf=%lld imm=%lld\n", nTx,nHB,(long long)nBal,(long long)nUnconf,(long long)nImm);
         }
         // Kick peers to request blocks after resume
         {
