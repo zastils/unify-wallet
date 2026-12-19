@@ -188,7 +188,11 @@ void SaveSPVHeaders(bool force)
         for (auto &kv : mapSPVHeadersByHeight)
             v.push_back(kv.second);
     }
-    // Never overwrite a larger on-disk checkpoint with a smaller in-memory one
+    {
+        LOCK(cs_spvtx);
+        vTxBlock.assign(mapSPVTxBlock.begin(), mapSPVTxBlock.end());
+    }
+    // Never overwrite a larger on-disk checkpoint with a smaller in-memory one; merge tx mappings.
     try {
         boost::filesystem::path path = SPVHeadersPath();
         if (boost::filesystem::exists(path)) {
@@ -199,8 +203,11 @@ void SaveSPVHeaders(bool force)
                 file >> magic; file >> vold;
                 if (magic == "UNIFYSPV2") { try { file >> vTxOld; } catch (...) {} }
                 if ((int)vold.size() > (int)v.size()) {
-                    strSPVSaveStatus = "save skipped (kept larger checkpoint)";
-                    return;
+                    v = vold;
+                }
+                if (vTxOld.size() > vTxBlock.size()) {
+                    std::set<std::pair<uint256,uint256> > seen(vTxBlock.begin(), vTxBlock.end());
+                    for (auto &p : vTxOld) if (seen.insert(p).second) vTxBlock.push_back(p);
                 }
             }
         }
@@ -209,10 +216,6 @@ void SaveSPVHeaders(bool force)
     if ((int)v.size() < 5000) {
         strSPVSaveStatus = "save skipped (too small)";
         return;
-    }
-    {
-        LOCK(cs_spvtx);
-        vTxBlock.assign(mapSPVTxBlock.begin(), mapSPVTxBlock.end());
     }
     fSPVHeadersDirty = false;
     nLastSPVSave = now;
@@ -456,6 +459,16 @@ bool LoadSPVHeaders()
             }
         }
         printf("SPV: loaded %u headers, %u tx mappings, best=%d\n", (unsigned)v.size(), (unsigned)vTxBlock.size(), nBestHeight);
+        // Kick peers to request blocks after resume
+        {
+            LOCK(cs_vNodes);
+            for (CNode* pnode : vNodes) {
+                if (pindexBest)
+                    pnode->PushGetBlocks(pindexBest, uint256(0));
+                else if (pindexGenesisBlock)
+                    pnode->PushGetBlocks(pindexGenesisBlock, uint256(0));
+            }
+        }
         return true;
     } catch (std::exception& e) {
         printf("SPV: failed to load spvheaders.dat (%s), deleting\n", e.what());
