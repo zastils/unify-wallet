@@ -97,6 +97,24 @@ static boost::filesystem::path SPVMerklePath()
     return GetDataDir() / "spvmerkle.dat";
 }
 
+static boost::filesystem::path SPVStatePath()
+{
+    return GetDataDir() / "spvstate.dat";
+}
+static void SaveSPVState(int bestHeight)
+{
+    try {
+        FILE* f=fopen((SPVStatePath().string()+".tmp").c_str(),"wb"); if(!f) return;
+        fprintf(f,"%d\n",bestHeight); fclose(f);
+        boost::filesystem::rename(SPVStatePath().string()+".tmp", SPVStatePath());
+    } catch (...) {}
+}
+static int LoadSPVStateHeight()
+{
+    try { FILE* f=fopen(SPVStatePath().string().c_str(),"rb"); if(!f) return 0; int h=0; fscanf(f,"%d",&h); fclose(f); return h; } catch(...) { return 0; }
+}
+
+
 static void SaveSPVMerkleTrees()
 {
     std::vector<std::pair<uint256, CPartialMerkleTree> > v;
@@ -228,6 +246,7 @@ static void SaveSPVHeadersToFile(const std::vector<CBlockHeader>& v, const std::
         printf("SPV: saved %u headers, %u tx mappings to %s\n", (unsigned)v.size(), (unsigned)vTxBlock.size(), path.string().c_str());
         SaveSPVProofs();
         SaveSPVMerkleTrees();
+        SaveSPVState((int)v.size());
     } catch (...) { strSPVSaveStatus = "save failed"; }
 }
 
@@ -389,6 +408,9 @@ bool LoadSPVHeaders()
         }
         printf("SPV: parsed spvheaders.dat ok (%u headers, %u tx mappings) - applying\n", (unsigned)v.size(), (unsigned)vTxBlock.size());
         fSPVHeadersLoaded = true;
+        int nSavedHeight = LoadSPVStateHeight();
+        if (nSavedHeight <= 0) nSavedHeight = (int)v.size();
+        if (nBestHeight < nSavedHeight) nBestHeight = nSavedHeight; // UI/progress hint while index rebuilds
         {
             unsigned int nApplied = 0;
             // Fast ordered apply + limited fallback passes; release cs_main periodically to avoid UI freeze
