@@ -185,7 +185,7 @@ int main(int argc, char *argv[])
                 QQmlApplicationEngine engine;
                 engine.rootContext()->setContextProperty("wallet", &walletBridge);
                 engine.rootContext()->setContextProperty("client", &clientBridge);
-                engine.rootContext()->setContextProperty("transactions", walletModel ? (QObject*)walletModel->getTransactionTableModel() : (QObject*)nullptr);
+                engine.rootContext()->setContextProperty("transactions", (QObject*)nullptr); // temp: avoid 5k-row model lag
                 engine.rootContext()->setContextProperty("addresses", &receiveProxy);
                 engine.rootContext()->setContextProperty("walletModel", walletModel ? (QObject*)walletModel : (QObject*)nullptr);
 
