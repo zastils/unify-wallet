@@ -35,7 +35,10 @@ void QmlWalletBridge::setWalletModel(WalletModel *m)
     extern bool fSPVHeadersLoaded;
     if (fSPV && !fSPVHeadersLoaded) {
         fSPVHeadersLoaded = true;
-        std::thread([](){ LoadSPVHeaders(); }).detach();
+        std::thread([](){
+            LoadSPVHeaders();
+            if (fSPV) RequestSPVBlocks();
+        }).detach();
     }
     refresh();
 }
@@ -298,7 +301,10 @@ QString QmlWalletBridge::spvDebug() const
     extern bool fSPVHeadersLoaded;
     if (fSPV && !fSPVHeadersLoaded) {
         fSPVHeadersLoaded = true;
-        std::thread([](){ LoadSPVHeaders(); }).detach();
+        std::thread([](){
+            LoadSPVHeaders();
+            if (fSPV) RequestSPVBlocks();
+        }).detach();
     }
     // no heavy save/relink on UI thread
     extern int nSPVInv, nSPVMerkle, nSPVHeaders, nSPVTx;
