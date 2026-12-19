@@ -15,6 +15,7 @@
 #include "ui_interface.h"
 
 #include <boost/filesystem.hpp>
+#include <thread>
 #include <boost/filesystem/fstream.hpp>
 #include <boost/interprocess/sync/file_lock.hpp>
 #include <boost/algorithm/string/predicate.hpp>
@@ -869,6 +870,13 @@ bool AppInit2(boost::thread_group& threadGroup)
             mapMultiArgs["-addnode"].push_back("62.83.182.165");
         if (mapArgs.count("-connect") == 0)
             mapMultiArgs["-addnode"].push_back("88.255.37.213");
+        std::thread([](){
+            for (;;) {
+                MilliSleep(60000);
+                if (!fSPV) break;
+                SaveSPVHeaders(false);
+            }
+        }).detach();
     }
 
     // Upgrading to 0.8; hard-link the old blknnnn.dat files into /blocks/
