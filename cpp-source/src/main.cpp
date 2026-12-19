@@ -65,6 +65,10 @@ bool fReindex = false;
 bool fSPV = false;
 std::map<uint256, uint256> mapSPVTxBlock; // txhash -> blockhash (experimental SPV)
 CCriticalSection cs_spvtx;
+
+static std::map<uint256, CPartialMerkleTree> mapSPVPartialTree; // blockhash -> partial merkle tree
+static CCriticalSection cs_spvmerk;
+
 int nSPVInv = 0;
 int nSPVMerkle = 0;
 std::map<int, CBlockHeader> mapSPVHeadersByHeight;
@@ -87,6 +91,59 @@ static boost::filesystem::path SPVProofsPath()
 {
     return GetDataDir() / "spvproofs.dat";
 }
+
+static boost::filesystem::path SPVMerklePath()
+{
+    return GetDataDir() / "spvmerkle.dat";
+}
+
+static void SaveSPVMerkleTrees()
+{
+    std::vector<std::pair<uint256, CPartialMerkleTree> > v;
+    {
+        LOCK(cs_spvmerk);
+        v.assign(mapSPVPartialTree.begin(), mapSPVPartialTree.end());
+    }
+    if (v.empty()) return;
+    try {
+        boost::filesystem::path tmp = SPVMerklePath(); tmp += ".tmp";
+        boost::filesystem::path bak = SPVMerklePath(); bak += ".bak";
+        {
+            FILE* f = fopen(tmp.string().c_str(), "wb");
+            if (!f) return;
+            CAutoFile file(f, SER_DISK, CLIENT_VERSION);
+            std::string magic = "UNIFYSPVMERK1";
+            unsigned int n = (unsigned int)v.size();
+            file << magic; file << n;
+            for (auto &kv : v) { file << kv.first; file << kv.second; }
+        }
+        try { if (boost::filesystem::exists(bak)) boost::filesystem::remove(bak); } catch (...) {}
+        try { if (boost::filesystem::exists(SPVMerklePath())) boost::filesystem::rename(SPVMerklePath(), bak); } catch (...) {}
+        boost::filesystem::rename(tmp, SPVMerklePath());
+    } catch (...) { try { boost::filesystem::remove(SPVMerklePath().string()+".tmp"); } catch (...) {} }
+}
+
+static void LoadSPVMerkleTrees()
+{
+    boost::filesystem::path path = SPVMerklePath();
+    if (!boost::filesystem::exists(path)) return;
+    try {
+        FILE* f = fopen(path.string().c_str(), "rb");
+        if (!f) return;
+        CAutoFile file(f, SER_DISK, CLIENT_VERSION);
+        std::string magic; unsigned int n=0;
+        file >> magic; if (magic != "UNIFYSPVMERK1") return;
+        file >> n; if (n > 2000000) return;
+        LOCK(cs_spvmerk);
+        for (unsigned int i=0;i<n;i++) {
+            uint256 bh; CPartialMerkleTree t;
+            file >> bh; file >> t;
+            mapSPVPartialTree[bh] = t;
+        }
+        printf("SPV: loaded %u merkle trees\n", n);
+    } catch (...) { }
+}
+
 
 static void SaveSPVProofs()
 {
@@ -170,6 +227,7 @@ static void SaveSPVHeadersToFile(const std::vector<CBlockHeader>& v, const std::
         strSPVSaveStatus = buf;
         printf("SPV: saved %u headers, %u tx mappings to %s\n", (unsigned)v.size(), (unsigned)vTxBlock.size(), path.string().c_str());
         SaveSPVProofs();
+        SaveSPVMerkleTrees();
     } catch (...) { strSPVSaveStatus = "save failed"; }
 }
 
@@ -537,6 +595,24 @@ bool LoadSPVHeaders()
             }
         }
         LoadSPVProofs();
+        LoadSPVMerkleTrees();
+        // Apply merkle trees to wallet txs (index + hashBlock; proof verification fallback still used until branch capture)
+        if (pwalletMain) {
+            std::map<uint256, CPartialMerkleTree> trees;
+            { LOCK(cs_spvmerk); trees = mapSPVPartialTree; }
+            LOCK(pwalletMain->cs_wallet);
+            for (auto &kt : trees) {
+                std::vector<uint256> vMatch; std::vector<unsigned int> vnIndex;
+                uint256 root = kt.second.ExtractMatches(vMatch, vnIndex);
+                (void)root;
+                for (size_t i=0;i<vMatch.size() && i<vnIndex.size(); i++) {
+                    auto it = pwalletMain->mapWallet.find(vMatch[i]);
+                    if (it == pwalletMain->mapWallet.end()) continue;
+                    if (it->second.hashBlock == 0) it->second.hashBlock = kt.first;
+                    if (it->second.nIndex < 0) it->second.nIndex = (int)vnIndex[i];
+                }
+            }
+        }
         printf("SPV: loaded %u headers, %u tx mappings, best=%d\n", (unsigned)v.size(), (unsigned)vTxBlock.size(), nBestHeight);
         std::thread([](){
             MilliSleep(30000);
@@ -4923,6 +4999,10 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
             printf("SPV: merkleblock merkle root mismatch %s\n", hash.ToString().c_str());
             // PoC: don't ban peer for now, just skip
             return true;
+        }
+        if (!vMatch.empty()) {
+            LOCK(cs_spvmerk);
+            mapSPVPartialTree[hash] = merkle.txn;
         }
 
         {
