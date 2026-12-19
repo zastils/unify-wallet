@@ -4423,28 +4423,7 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
         pfrom->SetRecvVersion(min(pfrom->nVersion, PROTOCOL_VERSION));
         if (fSPV)
         {
-            CBloomFilter filter(10000, 0.0001, GetRand((uint64_t)-1), BLOOM_UPDATE_P2PUBKEY_ONLY);
-            if (pwalletMain)
-            {
-                LOCK(pwalletMain->cs_wallet);
-                std::set<CKeyID> setKeys;
-                pwalletMain->GetKeys(setKeys);
-                for (const CKeyID& keyID : setKeys)
-                    filter.insert(std::vector<unsigned char>(keyID.begin(), keyID.end()));
-                for (const auto& item : pwalletMain->mapAddressBook)
-                {
-                    CKeyID keyID;
-                    if (CBitcoinAddress(item.first).GetKeyID(keyID))
-                        filter.insert(std::vector<unsigned char>(keyID.begin(), keyID.end()));
-                }
-            }
-            {
-                LOCK(pfrom->cs_filter);
-                delete pfrom->pfilter;
-                pfrom->pfilter = new CBloomFilter(filter);
-                pfrom->fRelayTxes = true;
-            }
-            pfrom->PushMessage("filterload", filter);
+            pfrom->fRelayTxes = true;
             if (pindexBest)
                 pfrom->PushGetBlocks(pindexBest, uint256(0));
             else if (pindexGenesisBlock)
