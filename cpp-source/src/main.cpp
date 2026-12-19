@@ -596,20 +596,29 @@ bool LoadSPVHeaders()
         }
         LoadSPVProofs();
         LoadSPVMerkleTrees();
-        // Apply merkle trees to wallet txs (index + hashBlock; proof verification fallback still used until branch capture)
+        // Apply merkle trees to wallet txs (index + branch for proof verification)
         if (pwalletMain) {
             std::map<uint256, CPartialMerkleTree> trees;
             { LOCK(cs_spvmerk); trees = mapSPVPartialTree; }
             LOCK(pwalletMain->cs_wallet);
             for (auto &kt : trees) {
                 std::vector<uint256> vMatch; std::vector<unsigned int> vnIndex;
-                uint256 root = kt.second.ExtractMatches(vMatch, vnIndex);
+                CPartialMerkleTree treeCopy = kt.second;
+                uint256 root = treeCopy.ExtractMatches(vMatch, vnIndex);
                 (void)root;
                 for (size_t i=0;i<vMatch.size() && i<vnIndex.size(); i++) {
                     auto it = pwalletMain->mapWallet.find(vMatch[i]);
                     if (it == pwalletMain->mapWallet.end()) continue;
                     if (it->second.hashBlock == 0) it->second.hashBlock = kt.first;
                     if (it->second.nIndex < 0) it->second.nIndex = (int)vnIndex[i];
+                    if (it->second.vMerkleBranch.empty()) {
+                        std::vector<uint256> branch;
+                        CPartialMerkleTree tree2 = kt.second;
+                        uint256 root2 = tree2.ExtractBranch(vnIndex[i], branch);
+                        if (root2 != 0 && !branch.empty())
+                            it->second.vMerkleBranch = branch;
+                    }
+                    it->second.fMerkleVerified = false;
                 }
             }
         }
@@ -3687,6 +3696,67 @@ uint256 CPartialMerkleTree::ExtractMatches(std::vector<uint256> &vMatch) {
     return ExtractMatches(vMatch, vnIndex);
 }
 
+
+uint256 CPartialMerkleTree::ExtractBranch(unsigned int nIndex, std::vector<uint256> &vMerkleBranch)
+{
+    vMerkleBranch.clear();
+    if (nTransactions == 0 || nIndex >= nTransactions) return 0;
+    if (nTransactions > MAX_BLOCK_SIZE / 60) return 0;
+    if (vHash.size() > nTransactions) return 0;
+    if (vBits.size() < vHash.size()) return 0;
+    int nHeight = 0;
+    while (CalcTreeWidth(nHeight) > 1) nHeight++;
+
+    unsigned int nBitsUsed = 0, nHashUsed = 0;
+    bool fFound = false;
+    std::vector<uint256> vMatchTmp;
+    std::vector<unsigned int> vIdxTmp;
+
+    std::function<uint256(int,unsigned int)> walk;
+    walk = [&](int height, unsigned int pos) -> uint256 {
+        if (nBitsUsed >= vBits.size()) { fBad = true; return uint256(0); }
+        bool fParentOfMatch = vBits[nBitsUsed++];
+        if (height==0 || !fParentOfMatch) {
+            if (nHashUsed >= vHash.size()) { fBad = true; return uint256(0); }
+            const uint256 &hash = vHash[nHashUsed++];
+            if (height==0 && fParentOfMatch) {
+                if (pos == nIndex) fFound = true;
+                vMatchTmp.push_back(hash);
+                vIdxTmp.push_back(pos);
+            }
+            return hash;
+        } else {
+            unsigned int nLeft = pos*2;
+            unsigned int nRight = pos*2+1;
+            // determine which side contains target
+            bool leftHasTarget = (nIndex >> height) == (nLeft >> (height-1)) ? false : false;
+            // simpler: compute range
+            unsigned int leftMin = nLeft << (height-1);
+            unsigned int leftMax = ((nLeft+1) << (height-1));
+            bool targetLeft = (nIndex >= leftMin && nIndex < leftMax);
+            uint256 left = walk(height-1, nLeft);
+            uint256 right;
+            if (nRight < CalcTreeWidth(height-1)) {
+                right = walk(height-1, nRight);
+            } else {
+                right = left;
+            }
+            // if target was in this subtree, record sibling
+            unsigned int rightMin = nRight << (height-1);
+            unsigned int rightMax = ((nRight+1) << (height-1));
+            bool targetRight = (nIndex >= rightMin && nIndex < rightMax);
+            if (targetLeft) vMerkleBranch.push_back(right);
+            else if (targetRight) vMerkleBranch.push_back(left);
+            return Hash(BEGIN(left), END(left), BEGIN(right), END(right));
+        }
+    };
+
+    uint256 hashMerkleRoot = walk(nHeight, 0);
+    if (fBad || !fFound) return 0;
+    if ((nBitsUsed+7)/8 != (vBits.size()+7)/8) return 0;
+    if (nHashUsed != vHash.size()) return 0;
+    return hashMerkleRoot;
+}
 uint256 CPartialMerkleTree::ExtractMatches(std::vector<uint256> &vMatch, std::vector<unsigned int> &vnIndex) {
     vMatch.clear();
     vnIndex.clear();
@@ -5101,6 +5171,12 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                 if (it == pwalletMain->mapWallet.end()) continue;
                 it->second.hashBlock = hash;
                 if (it->second.nIndex < 0) it->second.nIndex = (int)vnIndex[i];
+                if (it->second.vMerkleBranch.empty()) {
+                    std::vector<uint256> branch;
+                    uint256 root2 = merkle.txn.ExtractBranch(vnIndex[i], branch);
+                    if (root2 == merkle.header.hashMerkleRoot && !branch.empty())
+                        it->second.vMerkleBranch = branch;
+                }
                 it->second.fMerkleVerified = false;
             }
         }

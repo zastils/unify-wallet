@@ -1370,6 +1370,9 @@ protected:
     // it returns the hash of the respective node.
     uint256 TraverseAndExtract(int height, unsigned int pos, unsigned int &nBitsUsed, unsigned int &nHashUsed, std::vector<uint256> &vMatch, std::vector<unsigned int> *vnIndex = NULL);
 
+    // extract merkle branch for a single tx index from partial merkle tree
+    uint256 ExtractBranch(unsigned int nIndex, std::vector<uint256> &vMerkleBranch);
+
 public:
 
     // serialization implementation
