@@ -261,9 +261,9 @@ bool LoadSPVHeaders()
         {
             LOCK(cs_main);
             unsigned int nApplied = 0;
-            // Two passes max (headers are usually in order)
+            // Multi-pass (limited) for out-of-order headers
             std::vector<char> applied(v.size(), 0);
-            for (int pass = 0; pass < 2; pass++)
+            for (int pass = 0; pass < 50; pass++)
             {
                 bool progress = false;
                 for (size_t i = 0; i < v.size(); i++)
