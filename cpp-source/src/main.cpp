@@ -83,6 +83,75 @@ static boost::filesystem::path SPVHeadersPath()
     return GetDataDir() / "spvheaders.dat";
 }
 
+static boost::filesystem::path SPVProofsPath()
+{
+    return GetDataDir() / "spvproofs.dat";
+}
+
+static void SaveSPVProofs()
+{
+    if (!pwalletMain) return;
+    struct P { uint256 txh; uint256 bh; int idx; std::vector<uint256> branch; };
+    std::vector<P> v;
+    {
+        LOCK(pwalletMain->cs_wallet);
+        for (auto &it : pwalletMain->mapWallet) {
+            const CWalletTx &wtx = it.second;
+            if (wtx.hashBlock == 0 || wtx.nIndex < 0 || wtx.vMerkleBranch.empty()) continue;
+            P pr; pr.txh = it.first; pr.bh = wtx.hashBlock; pr.idx = wtx.nIndex; pr.branch = wtx.vMerkleBranch;
+            v.push_back(pr);
+        }
+    }
+    if (v.empty()) return;
+    try {
+        boost::filesystem::path tmp = SPVProofsPath(); tmp += ".tmp";
+        boost::filesystem::path bak = SPVProofsPath(); bak += ".bak";
+        {
+            FILE* f = fopen(tmp.string().c_str(), "wb");
+            if (!f) return;
+            CAutoFile file(f, SER_DISK, CLIENT_VERSION);
+            std::string magic = "UNIFYSPVPROOF1";
+            unsigned int n = (unsigned int)v.size();
+            file << magic;
+            file << n;
+            for (auto &r : v) { file << r.txh; file << r.bh; file << r.idx; file << r.branch; }
+        }
+        try { if (boost::filesystem::exists(bak)) boost::filesystem::remove(bak); } catch (...) {}
+        try { if (boost::filesystem::exists(SPVProofsPath())) boost::filesystem::rename(SPVProofsPath(), bak); } catch (...) {}
+        boost::filesystem::rename(tmp, SPVProofsPath());
+    } catch (...) { try { boost::filesystem::remove(SPVProofsPath().string()+".tmp"); } catch (...) {} }
+}
+
+static void LoadSPVProofs()
+{
+    if (!pwalletMain) return;
+    boost::filesystem::path path = SPVProofsPath();
+    if (!boost::filesystem::exists(path)) return;
+    try {
+        FILE* f = fopen(path.string().c_str(), "rb");
+        if (!f) return;
+        CAutoFile file(f, SER_DISK, CLIENT_VERSION);
+        std::string magic; unsigned int n=0;
+        file >> magic; if (magic != "UNIFYSPVPROOF1") return;
+        file >> n;
+        if (n > 5000000) return;
+        int nApplied=0;
+        LOCK(pwalletMain->cs_wallet);
+        for (unsigned int i=0;i<n;i++) {
+            uint256 txh, bh; int idx=-1; std::vector<uint256> branch;
+            file >> txh; file >> bh; file >> idx; file >> branch;
+            auto it = pwalletMain->mapWallet.find(txh);
+            if (it == pwalletMain->mapWallet.end()) continue;
+            if (it->second.hashBlock == 0) it->second.hashBlock = bh;
+            if (it->second.nIndex < 0) it->second.nIndex = idx;
+            if (it->second.vMerkleBranch.empty()) it->second.vMerkleBranch = branch;
+            it->second.fMerkleVerified = false;
+            nApplied++;
+        }
+        printf("SPV: loaded %u merkle proofs (%d applied)\n", n, nApplied);
+    } catch (...) { }
+}
+
 static void SaveSPVHeadersToFile(const std::vector<CBlockHeader>& v, const std::vector<std::pair<uint256,uint256> >& vTxBlock, bool force)
 {
     try {
@@ -100,6 +169,7 @@ static void SaveSPVHeadersToFile(const std::vector<CBlockHeader>& v, const std::
         char buf[128]; snprintf(buf, sizeof(buf), "saved %u hdrs %um", (unsigned)v.size(), (unsigned)(GetTime()/60));
         strSPVSaveStatus = buf;
         printf("SPV: saved %u headers, %u tx mappings to %s\n", (unsigned)v.size(), (unsigned)vTxBlock.size(), path.string().c_str());
+        SaveSPVProofs();
     } catch (...) { strSPVSaveStatus = "save failed"; }
 }
 
@@ -461,6 +531,7 @@ bool LoadSPVHeaders()
                     it.second.hashBlock = mi->second;
             }
         }
+        LoadSPVProofs();
         printf("SPV: loaded %u headers, %u tx mappings, best=%d\n", (unsigned)v.size(), (unsigned)vTxBlock.size(), nBestHeight);
         std::thread([](){
             MilliSleep(30000);
@@ -1445,13 +1516,16 @@ int CMerkleTx::GetDepthInMainChainINTERNAL(CBlockIndex* &pindexRet) const
     // Make sure the merkle branch connects to this block
     if (!fMerkleVerified)
     {
-        if (fSPV) {
-            // Experimental SPV: trust tx->block mapping from filtered block sync
+        if (nIndex >= 0 && !vMerkleBranch.empty()) {
+            if (CBlock::CheckMerkleBranch(GetHash(), vMerkleBranch, nIndex) != pindex->hashMerkleRoot)
+                return 0;
             fMerkleVerified = true;
-        } else if (CBlock::CheckMerkleBranch(GetHash(), vMerkleBranch, nIndex) != pindex->hashMerkleRoot)
+        } else if (fSPV) {
+            // Experimental SPV fallback: trust tx->block mapping when merkle proof not stored
+            fMerkleVerified = true;
+        } else {
             return 0;
-        else
-            fMerkleVerified = true;
+        }
     }
 
     pindexRet = pindex;
