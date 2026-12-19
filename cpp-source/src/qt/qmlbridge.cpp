@@ -294,20 +294,7 @@ QString QmlWalletBridge::spvDebug() const
         fSPVHeadersLoaded = true;
         std::thread([](){ LoadSPVHeaders(); }).detach();
     }
-    SaveSPVHeaders(false);
-    // Re-link wallet txs to known block hashes (helps confirmations)
-    if (pwalletMain) {
-        extern std::map<uint256, uint256> mapSPVTxBlock;
-        extern CCriticalSection cs_spvtx;
-        std::map<uint256,uint256> txBlockCopy;
-        { LOCK(cs_spvtx); txBlockCopy = mapSPVTxBlock; }
-        LOCK(pwalletMain->cs_wallet);
-        for (auto &it : pwalletMain->mapWallet) {
-            auto mi = txBlockCopy.find(it.first);
-            if (mi != txBlockCopy.end() && it.second.hashBlock != mi->second)
-                it.second.hashBlock = mi->second;
-        }
-    }
+    // no heavy save/relink on UI thread
     extern int nSPVInv, nSPVMerkle, nSPVHeaders, nSPVTx;
     extern std::string strSPVStatus;
     if (!fSPV) return QString("SPV off");
