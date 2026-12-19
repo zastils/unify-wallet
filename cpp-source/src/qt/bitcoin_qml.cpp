@@ -6,6 +6,14 @@
 #include <QFontDatabase>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QSortFilterProxyModel>
+
+class TxLimitProxy : public QSortFilterProxyModel {
+public:
+    explicit TxLimitProxy(QObject* parent=nullptr):QSortFilterProxyModel(parent){ setDynamicSortFilter(true); }
+protected:
+    bool filterAcceptsRow(int source_row, const QModelIndex&) const override { return source_row < 20; }
+};
 #include <QMessageBox>
 #include <QTimer>
 #include <QTranslator>
@@ -185,7 +193,14 @@ int main(int argc, char *argv[])
                 QQmlApplicationEngine engine;
                 engine.rootContext()->setContextProperty("wallet", &walletBridge);
                 engine.rootContext()->setContextProperty("client", &clientBridge);
-                engine.rootContext()->setContextProperty("transactions", (QObject*)nullptr); // temp: avoid 5k-row model lag
+                QAbstractItemModel* txSrc = walletModel ? (QAbstractItemModel*)walletModel->getTransactionTableModel() : nullptr;
+                QObject* txModel = nullptr;
+                if (txSrc) {
+                    TxLimitProxy* p = new TxLimitProxy(&engine);
+                    p->setSourceModel(txSrc);
+                    txModel = p;
+                }
+                engine.rootContext()->setContextProperty("transactions", txModel);
                 engine.rootContext()->setContextProperty("addresses", &receiveProxy);
                 engine.rootContext()->setContextProperty("walletModel", walletModel ? (QObject*)walletModel : (QObject*)nullptr);
 
