@@ -37,7 +37,16 @@ void QmlWalletBridge::setWalletModel(WalletModel *m)
         fSPVHeadersLoaded = true;
         std::thread([](){
             LoadSPVHeaders();
-            if (fSPV) RequestSPVBlocks();
+            // kick block requests after load
+            extern CBlockIndex* pindexBest;
+            extern CBlockIndex* pindexGenesisBlock;
+            LOCK(cs_vNodes);
+            for (CNode* pnode : vNodes) {
+                if (pindexBest)
+                    pnode->PushGetBlocks(pindexBest, uint256(0));
+                else if (pindexGenesisBlock)
+                    pnode->PushGetBlocks(pindexGenesisBlock, uint256(0));
+            }
         }).detach();
     }
     refresh();
@@ -303,7 +312,16 @@ QString QmlWalletBridge::spvDebug() const
         fSPVHeadersLoaded = true;
         std::thread([](){
             LoadSPVHeaders();
-            if (fSPV) RequestSPVBlocks();
+            // kick block requests after load
+            extern CBlockIndex* pindexBest;
+            extern CBlockIndex* pindexGenesisBlock;
+            LOCK(cs_vNodes);
+            for (CNode* pnode : vNodes) {
+                if (pindexBest)
+                    pnode->PushGetBlocks(pindexBest, uint256(0));
+                else if (pindexGenesisBlock)
+                    pnode->PushGetBlocks(pindexGenesisBlock, uint256(0));
+            }
         }).detach();
     }
     // no heavy save/relink on UI thread
