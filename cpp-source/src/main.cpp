@@ -378,6 +378,8 @@ bool LoadSPVHeaders()
                     pindex->nNonce = h.nNonce;
                     if (!pindexBest || pindex->nHeight > pindexBest->nHeight)
                     {
+                        CBlockIndex* p = pindex;
+                        while (p && p->pprev) { p->pprev->pnext = p; p = p->pprev; }
                         pindexBest = pindex;
                         hashBestChain = pindex->GetBlockHash();
                         nBestHeight = pindexBest->nHeight;
@@ -498,6 +500,9 @@ bool LoadSPVHeaders()
                 pindex->nNonce = h.nNonce;
                 if (!pindexBest || pindex->nHeight > pindexBest->nHeight)
                 {
+                    // relink pnext on new best branch (basic SPV reorg handling)
+                    CBlockIndex* p = pindex;
+                    while (p && p->pprev) { p->pprev->pnext = p; p = p->pprev; }
                     pindexBest = pindex;
                     hashBestChain = pindex->GetBlockHash();
                     nBestHeight = pindexBest->nHeight;
@@ -4987,6 +4992,9 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
 
                 if (!pindexBest || pindex->nHeight > pindexBest->nHeight)
                 {
+                    // relink pnext on new best branch (basic SPV reorg handling)
+                    CBlockIndex* p = pindex;
+                    while (p && p->pprev) { p->pprev->pnext = p; p = p->pprev; }
                     pindexBest = pindex;
                     hashBestChain = pindex->GetBlockHash();
                     nBestHeight = pindexBest->nHeight;
