@@ -819,7 +819,7 @@ ApplicationWindow {
         id: loadingOverlay
         anchors.fill: parent
         color: "#0b1118"
-        visible: true
+        visible: false
         z: 999
         Column {
             anchors.centerIn: parent
