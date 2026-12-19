@@ -177,7 +177,7 @@ ApplicationWindow {
                     Column {
                         anchors.centerIn: parent
                         spacing: 6
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; text: wallet.staking ? "Staking active" : (wallet.locked ? "Wallet locked" : "Staking off"); color: wallet.staking ? good : warn; font.pixelSize: 13; font.bold: true }
+                        Text { visible: !wallet.spvMode; anchors.horizontalCenter: parent.horizontalCenter; text: wallet.staking ? "Staking active" : (wallet.locked ? "Wallet locked" : "Staking off"); color: wallet.staking ? good : warn; font.pixelSize: 13; font.bold: true }
                         Text { anchors.horizontalCenter: parent.horizontalCenter; text: (client.connections || 0) + " connections"; color: muted; font.pixelSize: 12 }
                         Text { anchors.horizontalCenter: parent.horizontalCenter; text: (client.blocks || 0) > 0 ? "Block " + client.blocks : "Syncing..."; color: muted; font.pixelSize: 11 }
                     }
