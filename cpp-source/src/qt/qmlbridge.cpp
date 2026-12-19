@@ -393,23 +393,34 @@ QString QmlWalletBridge::requestSPVRescan()
     }
 
     // Rebuild and resend bloom filter with wallet keys
-    CBloomFilter filter(10000, 0.0001, GetRand((uint64_t)-1), BLOOM_UPDATE_P2PUBKEY_ONLY);
+    CBloomFilter filter(50000, 0.0001, GetRand((uint64_t)-1), BLOOM_UPDATE_P2PUBKEY_ONLY);
     unsigned int nKeys = 0;
+    unsigned int nBook = 0;
+    unsigned int nTx = 0;
     if (pwalletMain)
     {
         LOCK(pwalletMain->cs_wallet);
+        nTx = (unsigned)pwalletMain->mapWallet.size();
         std::set<CKeyID> setKeys;
         pwalletMain->GetKeys(setKeys);
-        for (const CKeyID& keyID : setKeys) { filter.insert(std::vector<unsigned char>(keyID.begin(), keyID.end())); nKeys++; }
+        for (const CKeyID& keyID : setKeys) {
+            filter.insert(std::vector<unsigned char>(keyID.begin(), keyID.end()));
+            // also insert pubkey
+            CPubKey pubkey;
+            if (pwalletMain->GetPubKey(keyID, pubkey))
+                filter.insert(std::vector<unsigned char>(pubkey.begin(), pubkey.end()));
+            nKeys++;
+        }
         for (const auto& item : pwalletMain->mapAddressBook)
         {
             CKeyID keyID;
             if (CBitcoinAddress(item.first).GetKeyID(keyID))
             {
                 filter.insert(std::vector<unsigned char>(keyID.begin(), keyID.end()));
-                nKeys++;
+                nBook++;
             }
         }
+        printf("SPV: rescan filter keys=%u addrbook=%u walletTx=%u\n", nKeys, nBook, nTx);
     }
 
     int n = 0;
@@ -429,7 +440,7 @@ QString QmlWalletBridge::requestSPVRescan()
         }
     }
     SaveSPVHeaders(false);
-    return QString("SPV resync requested from genesis (%1 peer(s), %2 keys). Relinked txs without resetting chain.").arg(n).arg(nKeys);
+    return QString("SPV resync requested from genesis (%1 peer(s), %2 keys, %3 addrbook, %4 walletTx). Relinked txs without resetting chain.").arg(n).arg(nKeys).arg(nBook).arg(nTx);
 }
 
 void QmlClientBridge::setClientModel(ClientModel *m)
