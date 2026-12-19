@@ -37,15 +37,23 @@ void QmlWalletBridge::setWalletModel(WalletModel *m)
         fSPVHeadersLoaded = true;
         std::thread([](){
             LoadSPVHeaders();
-            // kick block requests after load
+            // kick block requests after load (retry until peers connected)
             extern CBlockIndex* pindexBest;
             extern CBlockIndex* pindexGenesisBlock;
-            LOCK(cs_vNodes);
-            for (CNode* pnode : vNodes) {
-                if (pindexBest)
-                    pnode->PushGetBlocks(pindexBest, uint256(0));
-                else if (pindexGenesisBlock)
-                    pnode->PushGetBlocks(pindexGenesisBlock, uint256(0));
+            for (int tries=0; tries<30; tries++) {
+                {
+                    LOCK(cs_vNodes);
+                    if (!vNodes.empty()) {
+                        for (CNode* pnode : vNodes) {
+                            if (pindexBest)
+                                pnode->PushGetBlocks(pindexBest, uint256(0));
+                            else if (pindexGenesisBlock)
+                                pnode->PushGetBlocks(pindexGenesisBlock, uint256(0));
+                        }
+                        break;
+                    }
+                }
+                MilliSleep(2000);
             }
         }).detach();
     }
@@ -312,15 +320,23 @@ QString QmlWalletBridge::spvDebug() const
         fSPVHeadersLoaded = true;
         std::thread([](){
             LoadSPVHeaders();
-            // kick block requests after load
+            // kick block requests after load (retry until peers connected)
             extern CBlockIndex* pindexBest;
             extern CBlockIndex* pindexGenesisBlock;
-            LOCK(cs_vNodes);
-            for (CNode* pnode : vNodes) {
-                if (pindexBest)
-                    pnode->PushGetBlocks(pindexBest, uint256(0));
-                else if (pindexGenesisBlock)
-                    pnode->PushGetBlocks(pindexGenesisBlock, uint256(0));
+            for (int tries=0; tries<30; tries++) {
+                {
+                    LOCK(cs_vNodes);
+                    if (!vNodes.empty()) {
+                        for (CNode* pnode : vNodes) {
+                            if (pindexBest)
+                                pnode->PushGetBlocks(pindexBest, uint256(0));
+                            else if (pindexGenesisBlock)
+                                pnode->PushGetBlocks(pindexGenesisBlock, uint256(0));
+                        }
+                        break;
+                    }
+                }
+                MilliSleep(2000);
             }
         }).detach();
     }
