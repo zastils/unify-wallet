@@ -31,6 +31,12 @@ void QmlWalletBridge::setWalletModel(WalletModel *m)
     if (!walletModel) return;
     connect(walletModel, SIGNAL(balanceChanged(qint64,qint64,qint64,qint64)), this, SLOT(refresh()));
     connect(walletModel, SIGNAL(encryptionStatusChanged(int)), this, SLOT(refresh()));
+    extern bool fSPV;
+    extern bool fSPVHeadersLoaded;
+    if (fSPV && !fSPVHeadersLoaded) {
+        fSPVHeadersLoaded = true;
+        std::thread([](){ LoadSPVHeaders(); }).detach();
+    }
     refresh();
 }
 
