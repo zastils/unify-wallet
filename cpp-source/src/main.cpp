@@ -4890,8 +4890,8 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
         }
         nSPVMerkle++;
         strSPVStatus = "merkleblock";
-        if ((nSPVMerkle % 1000) == 0)
-            SPV_LOG("merkleblock best=%d hdrMap=%zu", (int)nBestHeight, mapSPVHeadersByHeight.size());
+        if ((nSPVMerkle % 2000) == 0)
+            printf("SPV: merkleblock best=%d hdrMap=%zu\n", (int)nBestHeight, (size_t)mapSPVHeadersByHeight.size());
         if ((nSPVMerkle % 200) == 0)
             SaveSPVHeaders(false);
         fSPVHeadersDirty = true;
