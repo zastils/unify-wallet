@@ -409,7 +409,8 @@ ApplicationWindow {
                                 spacing: 6
                                 delegate: Rectangle {
                                     width: ListView.view.width
-                                    height: 56
+                                    visible: index < 20
+                                    height: visible ? 56 : 0
                                     radius: 10
                                     color: panel2
                                     RowLayout {
