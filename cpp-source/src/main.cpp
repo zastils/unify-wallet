@@ -169,15 +169,21 @@ void SaveSPVHeaders(bool force)
                 if (mapSPVHeadersByHeight.find(kv.first) == mapSPVHeadersByHeight.end())
                     mapSPVHeadersByHeight[kv.first] = kv.second;
         }
-        LOCK(cs_spvheaders);
-        // Don't overwrite a larger checkpoint with a tiny one
-        if ((int)mapSPVHeadersByHeight.size() < nBestHeight / 2 && nBestHeight > 1000) {
-            // try one more fill from mapBlockIndex
-            std::map<int, CBlockHeader> tmp;
+        // Fill from mapBlockIndex (background save path, not UI thread)
+        std::map<int, CBlockHeader> tmp;
+        {
+            LOCK(cs_main);
+            for (const auto &kv : mapBlockIndex)
             {
-                // no cs_main here to avoid deadlock; best-effort
+                CBlockIndex* p = kv.second;
+                if (!p || p == pindexGenesisBlock || p->nHeight <= 0) continue;
+                tmp[p->nHeight] = p->GetBlockHeader();
             }
         }
+        LOCK(cs_spvheaders);
+        for (auto &kv : tmp)
+            if (mapSPVHeadersByHeight.find(kv.first) == mapSPVHeadersByHeight.end())
+                mapSPVHeadersByHeight[kv.first] = kv.second;
         v.reserve(mapSPVHeadersByHeight.size());
         for (auto &kv : mapSPVHeadersByHeight)
             v.push_back(kv.second);
