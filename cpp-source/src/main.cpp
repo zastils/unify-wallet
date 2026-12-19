@@ -283,6 +283,8 @@ bool LoadSPVHeaders()
                     pindex->phashBlock = &mapBlockIndex.find(hash)->first;
                     pindex->pprev = (*miPrev).second;
                     pindex->pnext = NULL;
+                    if (pindex->pprev)
+                        pindex->pprev->pnext = pindex;
                     pindex->nHeight = pindex->pprev->nHeight + 1;
                     pindex->nFile = 0;
                     pindex->nDataPos = 0;
@@ -402,6 +404,7 @@ bool LoadSPVHeaders()
                 pindex->phashBlock = &mapBlockIndex.find(hash)->first;
                 pindex->pprev = (*miPrev).second;
                 pindex->pnext = NULL;
+                if (pindex->pprev) pindex->pprev->pnext = pindex;
                 pindex->nHeight = pindex->pprev->nHeight + 1;
                 pindex->nFile = 0;
                 pindex->nDataPos = 0;
@@ -4872,6 +4875,7 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                 if (miPrev != mapBlockIndex.end())
                 {
                     pindex->pprev = (*miPrev).second;
+                    if (pindex->pprev) pindex->pprev->pnext = pindex;
                     pindex->nHeight = pindex->pprev->nHeight + 1;
                 }
                 else
