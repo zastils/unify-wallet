@@ -391,14 +391,14 @@ bool LoadSPVHeaders()
         fSPVHeadersLoaded = true;
         {
             unsigned int nApplied = 0;
-            // Multi-pass (limited) for out-of-order headers; release cs_main periodically to avoid UI freeze
+            // Fast ordered apply + limited fallback passes; release cs_main periodically to avoid UI freeze
             std::vector<char> applied(v.size(), 0);
-            for (int pass = 0; pass < 50; pass++)
+            for (int pass = 0; pass < 5; pass++)
             {
                 bool progress = false;
-                for (size_t b = 0; b < v.size(); b += 2000)
+                for (size_t b = 0; b < v.size(); b += 10000)
                 {
-                    size_t bend = std::min(b + (size_t)2000, v.size());
+                    size_t bend = std::min(b + (size_t)10000, v.size());
                     {
                         LOCK(cs_main);
                         for (size_t i = b; i < bend; i++)
@@ -451,7 +451,7 @@ bool LoadSPVHeaders()
                             progress = true;
                         }
                     }
-                    MilliSleep(1);
+                    if ((b % 50000) == 0) MilliSleep(1);
                 }
                 if (!progress) break;
             }
