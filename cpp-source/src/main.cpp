@@ -3553,7 +3553,7 @@ void CPartialMerkleTree::TraverseAndBuild(int height, unsigned int pos, const st
     }
 }
 
-uint256 CPartialMerkleTree::TraverseAndExtract(int height, unsigned int pos, unsigned int &nBitsUsed, unsigned int &nHashUsed, std::vector<uint256> &vMatch) {
+uint256 CPartialMerkleTree::TraverseAndExtract(int height, unsigned int pos, unsigned int &nBitsUsed, unsigned int &nHashUsed, std::vector<uint256> &vMatch, std::vector<unsigned int> *vnIndex) {
     if (nBitsUsed >= vBits.size()) {
         // overflowed the bits array - failure
         fBad = true;
@@ -3568,14 +3568,16 @@ uint256 CPartialMerkleTree::TraverseAndExtract(int height, unsigned int pos, uns
             return 0;
         }
         const uint256 &hash = vHash[nHashUsed++];
-        if (height==0 && fParentOfMatch) // in case of height 0, we have a matched txid
+        if (height==0 && fParentOfMatch) { // in case of height 0, we have a matched txid
             vMatch.push_back(hash);
+            if (vnIndex) vnIndex->push_back(pos);
+        }
         return hash;
     } else {
         // otherwise, descend into the subtrees to extract matched txids and hashes
-        uint256 left = TraverseAndExtract(height-1, pos*2, nBitsUsed, nHashUsed, vMatch), right;
+        uint256 left = TraverseAndExtract(height-1, pos*2, nBitsUsed, nHashUsed, vMatch, vnIndex), right;
         if (pos*2+1 < CalcTreeWidth(height-1))
-            right = TraverseAndExtract(height-1, pos*2+1, nBitsUsed, nHashUsed, vMatch);
+            right = TraverseAndExtract(height-1, pos*2+1, nBitsUsed, nHashUsed, vMatch, vnIndex);
         else
             right = left;
         // and combine them before returning
@@ -3600,7 +3602,13 @@ CPartialMerkleTree::CPartialMerkleTree(const std::vector<uint256> &vTxid, const 
 CPartialMerkleTree::CPartialMerkleTree() : nTransactions(0), fBad(true) {}
 
 uint256 CPartialMerkleTree::ExtractMatches(std::vector<uint256> &vMatch) {
+    std::vector<unsigned int> vnIndex;
+    return ExtractMatches(vMatch, vnIndex);
+}
+
+uint256 CPartialMerkleTree::ExtractMatches(std::vector<uint256> &vMatch, std::vector<unsigned int> &vnIndex) {
     vMatch.clear();
+    vnIndex.clear();
     // An empty set will not work
     if (nTransactions == 0)
         return 0;
@@ -3619,7 +3627,7 @@ uint256 CPartialMerkleTree::ExtractMatches(std::vector<uint256> &vMatch) {
         nHeight++;
     // traverse the partial tree
     unsigned int nBitsUsed = 0, nHashUsed = 0;
-    uint256 hashMerkleRoot = TraverseAndExtract(nHeight, 0, nBitsUsed, nHashUsed, vMatch);
+    uint256 hashMerkleRoot = TraverseAndExtract(nHeight, 0, nBitsUsed, nHashUsed, vMatch, &vnIndex);
     // verify that no problems occured during the tree traversal
     if (fBad)
         return 0;
@@ -4902,7 +4910,8 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
         pfrom->AddInventoryKnown(inv);
 
         std::vector<uint256> vMatch;
-        uint256 merkleRoot = merkle.txn.ExtractMatches(vMatch);
+        std::vector<unsigned int> vnIndex;
+        uint256 merkleRoot = merkle.txn.ExtractMatches(vMatch, vnIndex);
         if (merkleRoot != merkle.header.hashMerkleRoot)
         {
             strSPVStatus = "merkle root mismatch";
@@ -4994,8 +5003,18 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
         // Matched txs are sent by peer as separate "tx" messages; wallet will process them.
         {
             LOCK(cs_spvtx);
-            for (const uint256& txh : vMatch)
-                mapSPVTxBlock[txh] = hash;
+            for (size_t i=0;i<vMatch.size();i++)
+                mapSPVTxBlock[vMatch[i]] = hash;
+        }
+        if (pwalletMain) {
+            LOCK(pwalletMain->cs_wallet);
+            for (size_t i=0;i<vMatch.size() && i<vnIndex.size(); i++) {
+                auto it = pwalletMain->mapWallet.find(vMatch[i]);
+                if (it == pwalletMain->mapWallet.end()) continue;
+                it->second.hashBlock = hash;
+                if (it->second.nIndex < 0) it->second.nIndex = (int)vnIndex[i];
+                it->second.fMerkleVerified = false;
+            }
         }
         if (pwalletMain)
         {
