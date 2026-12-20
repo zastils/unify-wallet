@@ -591,9 +591,22 @@ bool LoadSPVHeaders()
                 pindex->nNonce = h.nNonce;
                 if (!pindexBest || pindex->nHeight > pindexBest->nHeight)
                 {
-                    // relink pnext on new best branch (basic SPV reorg handling)
-                    CBlockIndex* p = pindex;
-                    while (p && p->pprev) { p->pprev->pnext = p; p = p->pprev; }
+                    // basic SPV reorg handling: unlink old best branch pnext down to fork, then link new branch
+                    CBlockIndex* pold = pindexBest;
+                    CBlockIndex* pnew = pindex;
+                    while (pold && pold->nHeight > pnew->nHeight) pold = pold->pprev;
+                    CBlockIndex* pnew2 = pnew;
+                    while (pnew2 && pnew2->nHeight > (pold ? pold->nHeight : -1)) pnew2 = pnew2->pprev;
+                    while (pold && pnew2 && pold != pnew2) { pold = pold->pprev; pnew2 = pnew2->pprev; }
+                    // pold/pnew2 is fork
+                    CBlockIndex* p = pindexBest;
+                    while (p && p != pold) { CBlockIndex* prev=p->pprev; if (prev) prev->pnext=NULL; p=prev; }
+                    // link new branch
+                    p = pindex;
+                    while (p && p->pprev && p != pold) { p->pprev->pnext = p; p = p->pprev; }
+                    if (pold && p == pold) pold->pnext = (pindex->nHeight == pold->nHeight+1 ? pindex : pold->pnext);
+                    // ensure full link
+                    p = pindex; while (p && p->pprev) { p->pprev->pnext = p; p = p->pprev; }
                     pindexBest = pindex;
                     hashBestChain = pindex->GetBlockHash();
                     nBestHeight = pindexBest->nHeight;
@@ -5189,9 +5202,22 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
 
                 if (!pindexBest || pindex->nHeight > pindexBest->nHeight)
                 {
-                    // relink pnext on new best branch (basic SPV reorg handling)
-                    CBlockIndex* p = pindex;
-                    while (p && p->pprev) { p->pprev->pnext = p; p = p->pprev; }
+                    // basic SPV reorg handling: unlink old best branch pnext down to fork, then link new branch
+                    CBlockIndex* pold = pindexBest;
+                    CBlockIndex* pnew = pindex;
+                    while (pold && pold->nHeight > pnew->nHeight) pold = pold->pprev;
+                    CBlockIndex* pnew2 = pnew;
+                    while (pnew2 && pnew2->nHeight > (pold ? pold->nHeight : -1)) pnew2 = pnew2->pprev;
+                    while (pold && pnew2 && pold != pnew2) { pold = pold->pprev; pnew2 = pnew2->pprev; }
+                    // pold/pnew2 is fork
+                    CBlockIndex* p = pindexBest;
+                    while (p && p != pold) { CBlockIndex* prev=p->pprev; if (prev) prev->pnext=NULL; p=prev; }
+                    // link new branch
+                    p = pindex;
+                    while (p && p->pprev && p != pold) { p->pprev->pnext = p; p = p->pprev; }
+                    if (pold && p == pold) pold->pnext = (pindex->nHeight == pold->nHeight+1 ? pindex : pold->pnext);
+                    // ensure full link
+                    p = pindex; while (p && p->pprev) { p->pprev->pnext = p; p = p->pprev; }
                     pindexBest = pindex;
                     hashBestChain = pindex->GetBlockHash();
                     nBestHeight = pindexBest->nHeight;
