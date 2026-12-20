@@ -201,15 +201,15 @@ int main(int argc, char *argv[])
                 if (txSrc) {
                     TxLimitProxy* p = new TxLimitProxy(&engine);
                     p->setSourceModel(txSrc);
-                    p->setSortRole(Qt::EditRole);
-                    p->sort(TransactionTableModel::Date, Qt::DescendingOrder);
+                    p->setSortRole(TransactionTableModel::DateRole);
+                    p->sort(TransactionTableModel::Status, Qt::DescendingOrder);
                     walletBridge.setTxProxy(p);
                     txModel = p;
 
                     RecentTxProxy* r = new RecentTxProxy(&engine);
                     r->setSourceModel(txSrc);
-                    r->setSortRole(Qt::EditRole);
-                    r->sort(TransactionTableModel::Date, Qt::DescendingOrder);
+                    r->setSortRole(TransactionTableModel::DateRole);
+                    r->sort(TransactionTableModel::Status, Qt::DescendingOrder);
                     recentModel = r;
                 }
                 engine.rootContext()->setContextProperty("transactions", txModel);
