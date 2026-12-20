@@ -462,8 +462,6 @@ bool LoadSPVHeaders()
                             pindex->nNonce = h.nNonce;
                             if (!pindexBest || pindex->nHeight > pindexBest->nHeight)
                             {
-                                CBlockIndex* p = pindex;
-                                while (p && p->pprev) { p->pprev->pnext = p; p = p->pprev; }
                                 pindexBest = pindex;
                                 hashBestChain = pindex->GetBlockHash();
                                 nBestHeight = pindexBest->nHeight;
@@ -476,6 +474,12 @@ bool LoadSPVHeaders()
                     if ((b % 50000) == 0) MilliSleep(1);
                 }
                 if (!progress) break;
+            }
+            // Relink pnext once for best chain (fast)
+            {
+                LOCK(cs_main);
+                CBlockIndex* p = pindexBest;
+                while (p && p->pprev && p->pprev->pnext != p) { p->pprev->pnext = p; p = p->pprev; }
             }
             {
                 LOCK(cs_spvheaders);
