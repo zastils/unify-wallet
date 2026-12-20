@@ -186,9 +186,22 @@ ApplicationWindow {
         }
 
         // Main content
-        ColumnLayout {
+        Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
+
+            Image {
+                anchors.centerIn: parent
+                width: Math.min(parent.width, parent.height) * 0.55
+                height: width
+                source: "qrc:/qml/unify.png"
+                fillMode: Image.PreserveAspectFit
+                opacity: 0.06
+                smooth: true
+            }
+
+        ColumnLayout {
+            anchors.fill: parent
             spacing: 0
 
             // Compact nav (mobile)
@@ -915,6 +928,7 @@ ApplicationWindow {
                     }
                 }
             }
+        }
         }
     }
 
