@@ -234,6 +234,7 @@ ApplicationWindow {
                             smooth: true
                             anchors.verticalCenter: parent.verticalCenter
                         }
+                        Item { width: 4; height: 1 }
                         Repeater {
                             model: [
                                 {label: "Overview", idx: 1},
