@@ -9,7 +9,7 @@ ApplicationWindow {
     height: 760
     minimumWidth: compact ? 320 : 980
     minimumHeight: compact ? 480 : 640
-    title: "Unify Wallet (Experimental SPV)"
+    title: "Unify Wallet (SPV Lite)"
     color: bg
 
     palette.window: "#0b1118"
@@ -272,7 +272,7 @@ ApplicationWindow {
                     Item { Layout.fillWidth: true }
                     Rectangle {
                         radius: 999; color: "#2a1a10"; border.color: "#a86a2a"; height: 34; width: spvLbl.implicitWidth + 24
-                        Text { id: spvLbl; anchors.centerIn: parent; text: "SPV (experimental)"; color: "#ffcf8a"; font.pixelSize: 12; font.weight: Font.DemiBold }
+                        Text { id: spvLbl; anchors.centerIn: parent; text: "SPV Lite"; color: "#ffcf8a"; font.pixelSize: 12; font.weight: Font.DemiBold }
                     }
                     Rectangle {
                         radius: 999; color: "#102030"; border.color: "#1f5670"; height: 34; width: statusRow.implicitWidth + 24
@@ -944,7 +944,7 @@ ApplicationWindow {
             spacing: 14
             Image { source: "../bitcoin.png"; width: 72; height: 72; fillMode: Image.PreserveAspectFit; anchors.horizontalCenter: parent.horizontalCenter; smooth: true }
             Text { text: "Unify Wallet"; color: "#8fd3ee"; font.pixelSize: 24; font.bold: true; anchors.horizontalCenter: parent.horizontalCenter }
-            Text { text: "Experimental SPV"; color: "#f2c18a"; font.pixelSize: 12; anchors.horizontalCenter: parent.horizontalCenter }
+            Text { text: "SPV Lite"; color: "#f2c18a"; font.pixelSize: 12; anchors.horizontalCenter: parent.horizontalCenter }
             Text { text: "Loading wallet data..."; color: "#93a7bf"; font.pixelSize: 14; anchors.horizontalCenter: parent.horizontalCenter }
         }
         Timer { interval: 1500; running: true; repeat: false; onTriggered: loadingOverlay.visible = false }
