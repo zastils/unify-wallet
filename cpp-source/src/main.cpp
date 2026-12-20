@@ -592,6 +592,7 @@ bool LoadSPVHeaders()
                 if (!pindexBest || pindex->nHeight > pindexBest->nHeight)
                 {
                     // basic SPV reorg handling: unlink old best branch pnext down to fork, then link new branch
+                    CBlockIndex* poldBest = pindexBest;
                     CBlockIndex* pold = pindexBest;
                     CBlockIndex* pnew = pindex;
                     while (pold && pold->nHeight > pnew->nHeight) pold = pold->pprev;
@@ -599,7 +600,9 @@ bool LoadSPVHeaders()
                     while (pnew2 && pnew2->nHeight > (pold ? pold->nHeight : -1)) pnew2 = pnew2->pprev;
                     while (pold && pnew2 && pold != pnew2) { pold = pold->pprev; pnew2 = pnew2->pprev; }
                     // pold/pnew2 is fork
-                    CBlockIndex* p = pindexBest;
+                    if (poldBest && pold && pold != poldBest)
+                        printf("SPV: reorg detected fork=%d oldTip=%d newTip=%d (no tx invalidation; checkpoint/hardening guards active)\n", pold->nHeight, poldBest->nHeight, pindex->nHeight);
+                    CBlockIndex* p = poldBest;
                     while (p && p != pold) { CBlockIndex* prev=p->pprev; if (prev) prev->pnext=NULL; p=prev; }
                     // link new branch
                     p = pindex;
@@ -5204,6 +5207,7 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                 if (!pindexBest || pindex->nHeight > pindexBest->nHeight)
                 {
                     // basic SPV reorg handling: unlink old best branch pnext down to fork, then link new branch
+                    CBlockIndex* poldBest = pindexBest;
                     CBlockIndex* pold = pindexBest;
                     CBlockIndex* pnew = pindex;
                     while (pold && pold->nHeight > pnew->nHeight) pold = pold->pprev;
@@ -5211,7 +5215,9 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                     while (pnew2 && pnew2->nHeight > (pold ? pold->nHeight : -1)) pnew2 = pnew2->pprev;
                     while (pold && pnew2 && pold != pnew2) { pold = pold->pprev; pnew2 = pnew2->pprev; }
                     // pold/pnew2 is fork
-                    CBlockIndex* p = pindexBest;
+                    if (poldBest && pold && pold != poldBest)
+                        printf("SPV: reorg detected fork=%d oldTip=%d newTip=%d (no tx invalidation; checkpoint/hardening guards active)\n", pold->nHeight, poldBest->nHeight, pindex->nHeight);
+                    CBlockIndex* p = poldBest;
                     while (p && p != pold) { CBlockIndex* prev=p->pprev; if (prev) prev->pnext=NULL; p=prev; }
                     // link new branch
                     p = pindex;
