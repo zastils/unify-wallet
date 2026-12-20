@@ -359,7 +359,7 @@ ApplicationWindow {
                 ColumnLayout {
                     spacing: compact ? 12 : 20
                     Rectangle {
-                        visible: client.spvMode && !client.fullySynced && (client.syncedBlocks < 10000)
+                        visible: client.spvMode && (client.blocks < 10000)
                         Layout.fillWidth: true
                         radius: 12
                         color: "#162433"
