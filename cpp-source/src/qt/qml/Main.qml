@@ -764,7 +764,7 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             spacing: 10
                             Button {
-                                Layout.fillWidth: compact
+                                Layout.fillWidth: true
                                 text: "Download bootstrap"
                                 padding: 10
                                 background: Rectangle { radius: 8; color: parent.down ? "#1796bf" : "#1fb6e6" }
@@ -772,8 +772,8 @@ ApplicationWindow {
                                 onClicked: Qt.openUrlExternally("https://github.com/zastils/unify-wallet/releases/download/v1.3.0.5-android-spv.1/unify-spv-bootstrap.tar.gz")
                             }
                             Button {
-                                Layout.fillWidth: compact
-                                text: "Import bootstrap (Download)"
+                                Layout.fillWidth: true
+                                text: "Import bootstrap"
                                 padding: 10
                                 background: Rectangle { radius: 8; color: "#182333"; border.color: "#22344a" }
                                 contentItem: Text { text: parent.text; color: "#d7effb"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
