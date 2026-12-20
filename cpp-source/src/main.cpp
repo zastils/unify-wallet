@@ -600,8 +600,9 @@ bool LoadSPVHeaders()
                     while (pnew2 && pnew2->nHeight > (pold ? pold->nHeight : -1)) pnew2 = pnew2->pprev;
                     while (pold && pnew2 && pold != pnew2) { pold = pold->pprev; pnew2 = pnew2->pprev; }
                     // pold/pnew2 is fork
-                    if (poldBest && pold && pold != poldBest)
-                        printf("SPV: reorg detected fork=%d oldTip=%d newTip=%d (no tx invalidation; checkpoint/hardening guards active)\n", pold->nHeight, poldBest->nHeight, pindex->nHeight);
+                    bool fReorg = (poldBest && pold && pold != poldBest);
+                    if (fReorg)
+                        printf("SPV: reorg detected fork=%d oldTip=%d newTip=%d (refreshing wallet tx mappings)\n", pold->nHeight, poldBest->nHeight, pindex->nHeight);
                     CBlockIndex* p = poldBest;
                     while (p && p != pold) { CBlockIndex* prev=p->pprev; if (prev) prev->pnext=NULL; p=prev; }
                     // link new branch
@@ -614,6 +615,27 @@ bool LoadSPVHeaders()
                     hashBestChain = pindex->GetBlockHash();
                     nBestHeight = pindexBest->nHeight;
                     nTimeBestReceived = GetTime();
+                    if (fReorg && pwalletMain) {
+                        // Conservative refresh: if tx's block is no longer in main chain, remap from SPV tx->block map when possible
+                        std::map<uint256,uint256> txBlockCopy;
+                        { LOCK(cs_spvtx); txBlockCopy = mapSPVTxBlock; }
+                        LOCK(pwalletMain->cs_wallet);
+                        for (auto &it : pwalletMain->mapWallet) {
+                            if (it.second.hashBlock == 0) continue;
+                            std::map<uint256, CBlockIndex*>::iterator mi = mapBlockIndex.find(it.second.hashBlock);
+                            bool inMain = (mi != mapBlockIndex.end() && mi->second && mi->second->IsInMainChain());
+                            if (inMain) continue;
+                            std::map<uint256,uint256>::iterator mt = txBlockCopy.find(it.first);
+                            if (mt != txBlockCopy.end()) {
+                                std::map<uint256, CBlockIndex*>::iterator mi2 = mapBlockIndex.find(mt->second);
+                                if (mi2 != mapBlockIndex.end() && mi2->second && mi2->second->IsInMainChain()) {
+                                    it.second.hashBlock = mt->second;
+                                    continue;
+                                }
+                            }
+                            it.second.hashBlock = 0; // unknown on new main chain
+                        }
+                    }
 
                 }
                 {
@@ -5215,8 +5237,9 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                     while (pnew2 && pnew2->nHeight > (pold ? pold->nHeight : -1)) pnew2 = pnew2->pprev;
                     while (pold && pnew2 && pold != pnew2) { pold = pold->pprev; pnew2 = pnew2->pprev; }
                     // pold/pnew2 is fork
-                    if (poldBest && pold && pold != poldBest)
-                        printf("SPV: reorg detected fork=%d oldTip=%d newTip=%d (no tx invalidation; checkpoint/hardening guards active)\n", pold->nHeight, poldBest->nHeight, pindex->nHeight);
+                    bool fReorg = (poldBest && pold && pold != poldBest);
+                    if (fReorg)
+                        printf("SPV: reorg detected fork=%d oldTip=%d newTip=%d (refreshing wallet tx mappings)\n", pold->nHeight, poldBest->nHeight, pindex->nHeight);
                     CBlockIndex* p = poldBest;
                     while (p && p != pold) { CBlockIndex* prev=p->pprev; if (prev) prev->pnext=NULL; p=prev; }
                     // link new branch
@@ -5229,6 +5252,27 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                     hashBestChain = pindex->GetBlockHash();
                     nBestHeight = pindexBest->nHeight;
                     nTimeBestReceived = GetTime();
+                    if (fReorg && pwalletMain) {
+                        // Conservative refresh: if tx's block is no longer in main chain, remap from SPV tx->block map when possible
+                        std::map<uint256,uint256> txBlockCopy;
+                        { LOCK(cs_spvtx); txBlockCopy = mapSPVTxBlock; }
+                        LOCK(pwalletMain->cs_wallet);
+                        for (auto &it : pwalletMain->mapWallet) {
+                            if (it.second.hashBlock == 0) continue;
+                            std::map<uint256, CBlockIndex*>::iterator mi = mapBlockIndex.find(it.second.hashBlock);
+                            bool inMain = (mi != mapBlockIndex.end() && mi->second && mi->second->IsInMainChain());
+                            if (inMain) continue;
+                            std::map<uint256,uint256>::iterator mt = txBlockCopy.find(it.first);
+                            if (mt != txBlockCopy.end()) {
+                                std::map<uint256, CBlockIndex*>::iterator mi2 = mapBlockIndex.find(mt->second);
+                                if (mi2 != mapBlockIndex.end() && mi2->second && mi2->second->IsInMainChain()) {
+                                    it.second.hashBlock = mt->second;
+                                    continue;
+                                }
+                            }
+                            it.second.hashBlock = 0; // unknown on new main chain
+                        }
+                    }
 
                 }
                 {
