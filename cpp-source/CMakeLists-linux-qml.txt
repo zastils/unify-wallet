@@ -14,6 +14,7 @@ set(CMAKE_AUTORCC ON)
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network Qml Quick)
 find_package(Boost REQUIRED COMPONENTS system filesystem thread program_options chrono)
 find_package(OpenSSL REQUIRED)
+find_package(ZLIB REQUIRED)
 find_package(PkgConfig QUIET)
 
 set(BDB_INCLUDE_DIR "" CACHE PATH "Berkeley DB 4.8 include dir")
@@ -98,6 +99,7 @@ target_link_libraries(unify-qt-qml PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Qt6::Qml Qt6::Quick
     Boost::system Boost::filesystem Boost::thread Boost::program_options Boost::chrono
     OpenSSL::SSL OpenSSL::Crypto
+    ZLIB::ZLIB
     ${BDB_LIBRARY}
     ${MINIUPNPC_LIBRARY}
     ${CMAKE_CURRENT_SOURCE_DIR}/src/leveldb/libleveldb.a
