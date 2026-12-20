@@ -9,7 +9,7 @@ ApplicationWindow {
     height: 760
     minimumWidth: compact ? 320 : 980
     minimumHeight: compact ? 480 : 640
-    title: "Unify Wallet (SPV Lite)"
+    title: "Unify Wallet"
     color: bg
 
     palette.window: "#0b1118"
