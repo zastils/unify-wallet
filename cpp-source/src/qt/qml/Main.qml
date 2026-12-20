@@ -245,7 +245,7 @@ ApplicationWindow {
                             ]
                             delegate: Rectangle {
                                 height: parent.height
-                                width: Math.max(92, navText.implicitWidth + 18)
+                                width: Math.max(modelData.label === "Send" ? 80 : 92, navText.implicitWidth + (modelData.label === "Send" ? 12 : 18))
                                 radius: 10
                                 color: currentPage === modelData.idx ? "#13283a" : "transparent"
                                 border.color: currentPage === modelData.idx ? "#1f5670" : "transparent"
