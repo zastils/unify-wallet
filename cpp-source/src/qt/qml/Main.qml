@@ -667,20 +667,22 @@ ApplicationWindow {
                             spacing: 10
                             Button {
                                 text: "Previous"
-                                enabled: wallet.txPage() > 0
+                                enabled: wallet.txPage > 0
+                                opacity: enabled ? 1.0 : 0.45
                                 padding: 8
                                 background: Rectangle { radius: 8; color: parent.down ? "#203044" : "#182333"; border.color: "#22344a" }
                                 contentItem: Text { text: parent.text; color: parent.enabled ? "#d7effb" : "#66788c"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                                onClicked: { wallet.prevTxPage(); txPageLabel.text = "Page " + (wallet.txPage()+1) + " / " + Math.max(1, Math.ceil(wallet.txTotal()/20)); }
+                                onClicked: wallet.prevTxPage()
                             }
-                            Text { id: txPageLabel; text: "Page " + (wallet.txPage()+1) + " / " + Math.max(1, Math.ceil(wallet.txTotal()/20)); color: muted; font.pixelSize: 12 }
+                            Text { text: (wallet.txPage + 1) + "/" + Math.max(1, Math.ceil(wallet.txTotal / 20)); color: muted; font.pixelSize: 12; font.bold: true }
                             Button {
                                 text: "Next"
-                                enabled: ((wallet.txPage()+1)*20) < wallet.txTotal()
+                                enabled: ((wallet.txPage + 1) * 20) < wallet.txTotal
+                                opacity: enabled ? 1.0 : 0.45
                                 padding: 8
                                 background: Rectangle { radius: 8; color: parent.down ? "#203044" : "#182333"; border.color: "#22344a" }
                                 contentItem: Text { text: parent.text; color: parent.enabled ? "#d7effb" : "#66788c"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                                onClicked: { wallet.nextTxPage(); txPageLabel.text = "Page " + (wallet.txPage()+1) + " / " + Math.max(1, Math.ceil(wallet.txTotal()/20)); }
+                                onClicked: wallet.nextTxPage()
                             }
                             Item { Layout.fillWidth: true }
                         }
