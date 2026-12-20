@@ -20,6 +20,7 @@
 #include <QDir>
 #include <QFile>
 #include <QIODevice>
+#include <zlib.h>
 #include <QSortFilterProxyModel>
 #include <QFile>
 #include <QFileInfo>
@@ -38,7 +39,19 @@ void QmlWalletBridge::setWalletModel(WalletModel *m)
     extern bool fSPVHeadersLoaded;
     if (fSPV && !fSPVHeadersLoaded) {
         fSPVHeadersLoaded = true;
-        std::thread([](){ LoadSPVHeaders(); }).detach();
+        std::thread([this](){
+            // Auto-import bootstrap from Downloads only on fresh data (no existing headers checkpoint)
+            try {
+                boost::filesystem::path existing = GetDataDir() / "spvheaders.dat";
+                bool hasExisting = boost::filesystem::exists(existing) && boost::filesystem::file_size(existing) > 1024*1024;
+                if (!hasExisting) {
+                    QString msg = this->importBootstrap();
+                    if (msg.startsWith("Imported bootstrap"))
+                        printf("SPV: auto-imported bootstrap: %s\n", msg.toStdString().c_str());
+                }
+            } catch (...) {}
+            LoadSPVHeaders();
+        }).detach();
         std::thread([](){
             MilliSleep(45000);
             if (!pwalletMain) return;
@@ -320,7 +333,19 @@ QString QmlWalletBridge::spvDebug() const
     extern bool fSPVHeadersLoaded;
     if (fSPV && !fSPVHeadersLoaded) {
         fSPVHeadersLoaded = true;
-        std::thread([](){ LoadSPVHeaders(); }).detach();
+        std::thread([this](){
+            // Auto-import bootstrap from Downloads only on fresh data (no existing headers checkpoint)
+            try {
+                boost::filesystem::path existing = GetDataDir() / "spvheaders.dat";
+                bool hasExisting = boost::filesystem::exists(existing) && boost::filesystem::file_size(existing) > 1024*1024;
+                if (!hasExisting) {
+                    QString msg = this->importBootstrap();
+                    if (msg.startsWith("Imported bootstrap"))
+                        printf("SPV: auto-imported bootstrap: %s\n", msg.toStdString().c_str());
+                }
+            } catch (...) {}
+            LoadSPVHeaders();
+        }).detach();
         std::thread([](){
             MilliSleep(45000);
             if (!pwalletMain) return;
@@ -403,6 +428,77 @@ QString QmlWalletBridge::addNode(const QString &node)
     return QString("Connect requested for %1 (will retry via addnode)").arg(node.trimmed());
 }
 
+
+static bool ExtractBootstrapTarGz(const QString &tarGzPath, const boost::filesystem::path &destDir, QString &err)
+{
+    gzFile gz = gzopen(tarGzPath.toLocal8Bit().constData(), "rb");
+    if (!gz) { err = "Could not open bootstrap tar.gz"; return false; }
+
+    bool gotHeaders = false;
+    bool gotState = false;
+    unsigned char buf[512];
+    while (true) {
+        int n = gzread(gz, buf, 512);
+        if (n == 0) break;
+        if (n != 512) { gzclose(gz); err = "Truncated tar.gz"; return false; }
+
+        bool allZero = true;
+        for (int i=0;i<512;i++) if (buf[i]!=0) { allZero=false; break; }
+        if (allZero) break; // end of archive
+
+        char name[101]; memcpy(name, buf, 100); name[100]=0;
+        // size is octal at offset 124, 12 bytes
+        char sizeOct[13]; memcpy(sizeOct, buf+124, 12); sizeOct[12]=0;
+        unsigned long long size = strtoull(sizeOct, NULL, 8);
+        char type = buf[156];
+        std::string fname = name;
+        // strip leading ./ or path
+        size_t slash = fname.find_last_of('/');
+        if (slash != std::string::npos) fname = fname.substr(slash+1);
+
+        bool want = (type == 0 || type == '0') && (fname == "spvheaders.dat" || fname == "spvstate.dat");
+        boost::filesystem::path outPath;
+        if (want) outPath = destDir / fname;
+
+        unsigned long long remaining = size;
+        boost::filesystem::path tmpPath;
+        FILE* out = NULL;
+        if (want) {
+            tmpPath = outPath; tmpPath += ".tmp";
+            out = fopen(tmpPath.string().c_str(), "wb");
+            if (!out) { gzclose(gz); err = "Could not write extracted file"; return false; }
+        }
+
+        while (remaining > 0) {
+            int toRead = (int)std::min<unsigned long long>(remaining, sizeof(buf));
+            int r = gzread(gz, buf, toRead);
+            if (r <= 0) { if (out) { fclose(out); boost::filesystem::remove(tmpPath); } gzclose(gz); err = "Unexpected EOF in tar.gz"; return false; }
+            if (out) {
+                if (fwrite(buf, 1, r, out) != (size_t)r) { fclose(out); boost::filesystem::remove(tmpPath); gzclose(gz); err = "Write failed"; return false; }
+            }
+            remaining -= r;
+        }
+        // skip tar padding
+        unsigned long long pad = (512 - (size % 512)) % 512;
+        while (pad > 0) {
+            int toRead = (int)std::min<unsigned long long>(pad, sizeof(buf));
+            int r = gzread(gz, buf, toRead);
+            if (r <= 0) break;
+            pad -= r;
+        }
+        if (out) {
+            fclose(out);
+            try { if (boost::filesystem::exists(outPath)) boost::filesystem::remove(outPath); } catch (...) {}
+            boost::filesystem::rename(tmpPath, outPath);
+            if (fname == "spvheaders.dat") gotHeaders = true;
+            if (fname == "spvstate.dat") gotState = true;
+        }
+    }
+    gzclose(gz);
+    if (!gotHeaders) { err = "spvheaders.dat not found in tar.gz"; return false; }
+    if (!gotState) { /* ok */ }
+    return true;
+}
 QString QmlWalletBridge::importBootstrap()
 {
     // Look for extracted bootstrap files in common Download locations
@@ -423,8 +519,20 @@ QString QmlWalletBridge::importBootstrap()
         if (foundState.isEmpty() && dir.exists("spvstate.dat")) foundState = dir.filePath("spvstate.dat");
         if (foundTar.isEmpty() && dir.exists("unify-spv-bootstrap.tar.gz")) foundTar = dir.filePath("unify-spv-bootstrap.tar.gz");
     }
-    if (foundHeaders.isEmpty() && !foundTar.isEmpty())
-        return "Found " + foundTar + " but auto-extract isn't supported. Extract it first (files: spvheaders.dat, spvstate.dat) into Download, then tap Import again.";
+    if (foundHeaders.isEmpty() && !foundTar.isEmpty()) {
+        boost::filesystem::path destDir = GetDataDir();
+        try { boost::filesystem::create_directories(destDir); } catch (...) {}
+        QString err;
+        if (!ExtractBootstrapTarGz(foundTar, destDir, err))
+            return "Bootstrap extract failed: " + err;
+        // rename imported tar.gz
+        QString renamed = foundTar + ".imported";
+        QFile::remove(renamed);
+        QFile::rename(foundTar, renamed);
+        extern bool fSPVHeadersLoaded;
+        fSPVHeadersLoaded = false;
+        return "Imported bootstrap from " + foundTar + ". Close and reopen the wallet to apply.";
+    }
 
     // Also accept a direct path in common locations for the full bundle name
     if (foundHeaders.isEmpty())
@@ -459,11 +567,19 @@ QString QmlWalletBridge::importBootstrap()
         stateCopied = copyFile(foundState, destDir / "spvstate.dat");
     }
 
+    // Rename source files to prevent repeated auto-import
+    QFile::remove(foundHeaders + ".imported");
+    QFile::rename(foundHeaders, foundHeaders + ".imported");
+    if (!foundState.isEmpty() && stateCopied) {
+        QFile::remove(foundState + ".imported");
+        QFile::rename(foundState, foundState + ".imported");
+    }
+
     // Reset in-memory SPV load state so next startup/load can use it cleanly
     extern bool fSPVHeadersLoaded;
     fSPVHeadersLoaded = false;
 
-    QString msg = "Imported bootstrap headers from " + foundHeaders;
+    QString msg = "Imported bootstrap from " + foundHeaders;
     if (stateCopied) msg += " (+ spvstate.dat)";
     else msg += " (spvstate.dat not found, ok)";
     msg += ". Close and reopen the wallet to apply.";
