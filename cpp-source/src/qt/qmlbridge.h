@@ -44,8 +44,11 @@ public:
     Q_INVOKABLE QString addNode(const QString &node);
     Q_INVOKABLE QString spvDebug() const;
     Q_PROPERTY(bool spvMode READ spvMode CONSTANT)
+    Q_PROPERTY(bool hasCheckpoint READ hasCheckpoint NOTIFY changed)
     Q_PROPERTY(QString spvSaveStatus READ spvSaveStatus NOTIFY changed)
     bool spvMode() const;
+    bool hasCheckpoint() const;
+    bool hasCheckpoint() const;
     QString spvSaveStatus() const;
 
 signals:

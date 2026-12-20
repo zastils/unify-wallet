@@ -304,6 +304,14 @@ bool QmlWalletBridge::spvMode() const
     return fSPV;
 }
 
+bool QmlWalletBridge::hasCheckpoint() const
+{
+    try {
+        boost::filesystem::path p = GetDataDir() / "spvheaders.dat";
+        return boost::filesystem::exists(p) && boost::filesystem::file_size(p) > 1024*1024;
+    } catch (...) { return false; }
+}
+
 QString QmlWalletBridge::spvSaveStatus() const
 {
     extern int64 nLastSPVSave;
