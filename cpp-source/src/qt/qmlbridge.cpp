@@ -197,6 +197,14 @@ QString QmlWalletBridge::copyReceiveAddress()
     return m_receiveAddress;
 }
 
+void QmlWalletBridge::selectReceiveAddress(const QString &addr)
+{
+    if (addr.isEmpty()) return;
+    m_receiveAddress = addr;
+    setStatus("Receive address selected.");
+    emit changed();
+}
+
 QString QmlWalletBridge::backupWallet(const QString &path)
 {
     if (!walletModel) { setStatus("No wallet loaded."); return "No wallet loaded."; }

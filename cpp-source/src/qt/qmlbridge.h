@@ -68,6 +68,7 @@ public:
     Q_INVOKABLE QString executeRpc(const QString &command);
     Q_INVOKABLE QString requestSPVRescan();
     Q_INVOKABLE QString importBootstrap();
+    Q_INVOKABLE void selectReceiveAddress(const QString &addr);
     Q_INVOKABLE void nextTxPage();
     Q_INVOKABLE void prevTxPage();
     Q_PROPERTY(int txPage READ txPage NOTIFY changed)

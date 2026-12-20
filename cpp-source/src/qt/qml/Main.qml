@@ -649,7 +649,7 @@ ApplicationWindow {
                                         Text { text: (model.label && String(model.label).length > 0) ? model.label : "(no label)"; color: muted; font.pixelSize: 12; Layout.preferredWidth: 180; elide: Text.ElideRight }
                                         Text { text: model.address || ""; color: textColor; font.pixelSize: 12; font.family: "monospace"; Layout.fillWidth: true; elide: Text.ElideMiddle }
                                     }
-                                    MouseArea { anchors.fill: parent; onClicked: { sendAddress.text = model.address || ""; currentPage = 1 } }
+                                    MouseArea { anchors.fill: parent; onClicked: { wallet.selectReceiveAddress(model.address || "") } }
                                 }
                                 Text { anchors.centerIn: parent; visible: !parent.model || parent.count === 0; text: "No receive addresses found"; color: muted; font.pixelSize: 13 }
                             }
