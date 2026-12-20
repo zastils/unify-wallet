@@ -758,6 +758,31 @@ ApplicationWindow {
                         }
 
                         Rectangle { Layout.fillWidth: true; height: 1; color: line }
+                        Text { text: "SPV bootstrap"; color: "#1fb6e6"; font.pixelSize: 16; font.bold: true }
+                        Text { text: "Download the bootstrap, extract into Download, then import. The app will close to apply it."; color: muted; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 10
+                            Button {
+                                Layout.fillWidth: compact
+                                text: "Download bootstrap"
+                                padding: 10
+                                background: Rectangle { radius: 8; color: parent.down ? "#1796bf" : "#1fb6e6" }
+                                contentItem: Text { text: parent.text; color: "#06131a"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                onClicked: Qt.openUrlExternally("https://github.com/zastils/unify-wallet/releases/download/v1.3.0.5-android-spv.1/unify-spv-bootstrap.tar.gz")
+                            }
+                            Button {
+                                Layout.fillWidth: compact
+                                text: "Import bootstrap (Download)"
+                                padding: 10
+                                background: Rectangle { radius: 8; color: "#182333"; border.color: "#22344a" }
+                                contentItem: Text { text: parent.text; color: "#d7effb"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                onClicked: { var msg = wallet.importBootstrap(); netBootStatus.text = msg; if (msg.indexOf("Imported bootstrap") === 0) netBootQuit.start(); }
+                            }
+                        }
+                        Timer { id: netBootQuit; interval: 1500; repeat: false; onTriggered: Qt.quit() }
+                        Text { id: netBootStatus; text: ""; color: muted; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        Rectangle { Layout.fillWidth: true; height: 1; color: line }
                         Text { visible: false; text: "Wallet lock"; color: "#1fb6e6"; font.pixelSize: 16; font.bold: true }
                         TextField {
                             id: passField
