@@ -38,7 +38,7 @@ protected:
     bool lessThan(const QModelIndex &left, const QModelIndex &right) const override {
         QVariant l = sourceModel()->data(sourceModel()->index(left.row(), 1), Qt::EditRole);
         QVariant r = sourceModel()->data(sourceModel()->index(right.row(), 1), Qt::EditRole);
-        return l.toLongLong() < r.toLongLong();
+        return l.toLongLong() > r.toLongLong(); // newest first
     }
 };
 
