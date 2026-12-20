@@ -5,21 +5,33 @@
 </p>
 
 The original **Unify** cryptocurrency wallet (`v1.3.0.5-g-POS`, proof-of-stake),
-modernized on the outside and kept identical on the inside: same chain,
-same wallet format, same keys, same databases. The wallet core is the
-original C++ code, untouched. Everything in this repo is a presentation and
-packaging layer on top of it — a dark logo-blue Qt theme, the Unify logo as
-icon/splash, a bundled font, and a portable Linux **AppImage** so the wallet
-runs on a modern distro with no container and no legacy libraries to install.
+modernized and kept compatible: same chain, same wallet format, same keys, same
+databases. Built on the original C++ core (with added SPV-lite support for Lite builds).
+
+This repo now includes:
+
+- **Full desktop wallet** (Qt Widgets) — Linux AppImage + Windows installer/zip
+- **Lite SPV wallet** (Qt6/QML, no full chain download, no staking) — Android APK, Linux AppImage/tarball, Windows installer/zip
 
 ![Modern Qt wallet on the Overview page](screenshots/qt-loaded.png)
 
-## Download & run (Linux AppImage)
+## Downloads
 
-1. Download **`UnifyQtWallet-x86_64.AppImage`** from the
-   [Releases page](https://github.com/zastils/unify-wallet/releases)
-   (the Qt wallet with Qt4/Boost/Berkeley DB/OpenSSL 1.0 libraries
-   bundled inside; the host glibc is used, as with any AppImage).
+Get builds from the [Releases page](https://github.com/zastils/unify-wallet/releases).
+
+| Platform | Full wallet | Lite wallet (SPV) |
+|---|---|---|
+| Android | — | `unify-wallet-android.apk` |
+| Windows | `UnifyWallet-Setup-Windows-x86_64.exe` / `.zip` | `UnifyWallet-Lite-Setup-Windows-x86_64.exe` / `.zip` |
+| Linux | `UnifyQtWallet-x86_64.AppImage` | `UnifyWallet-Lite-x86_64.AppImage` / `.tar.gz` |
+
+### Android (Lite / SPV)
+1. Download `unify-wallet-android.apk` from the [Android release](https://github.com/zastils/unify-wallet/releases/tag/v1.3.0.5-android-spv.1).
+2. Install it (allow unknown apps if prompted).
+3. Optional fast sync: download `unify-spv-bootstrap.tar.gz` from the same release, place it in your phone **Download** folder, then use **Import bootstrap** in the app (Network page).
+
+### Linux (Full wallet AppImage)
+1. Download **`UnifyQtWallet-x86_64.AppImage`** from the [Linux release](https://github.com/zastils/unify-wallet/releases/tag/v1.3.0.5-modern).
 2. Make it executable and run it:
 
    ```bash
@@ -28,31 +40,18 @@ runs on a modern distro with no container and no legacy libraries to install.
    ./UnifyQtWallet-x86_64.AppImage -datadir=/path/to/data   # existing wallet
    ```
 
-3. Optional — appear in your apps menu (GNOME/KDE/Hyprland launchers):
+### Linux (Lite / SPV)
+Download `UnifyWallet-Lite-x86_64.AppImage` (or the `.tar.gz`) from the [Linux release](https://github.com/zastils/unify-wallet/releases/tag/v1.3.0.5-modern).
 
-   ```bash
-   mkdir -p ~/.local/share/applications \
-            ~/.local/share/icons/hicolor/256x256/apps
-   cp UnifyQtWallet-x86_64.AppImage ~/.local/bin/
-   cp unify-logo.png ~/.local/share/icons/hicolor/256x256/apps/unify.png
-   cat > ~/.local/share/applications/unify-qt.desktop <<'EOF'
-   [Desktop Entry]
-   Type=Application
-   Name=Unify Wallet
-   Comment=Unify cryptocurrency wallet (modern themed build)
-   Exec=/home/YOU/.local/bin/UnifyQtWallet-x86_64.AppImage -datadir=/home/YOU/.unifyV2
-   Icon=/home/YOU/.local/share/icons/hicolor/256x256/apps/unify.png
-   Terminal=false
-   Categories=Finance;Office;
-   StartupWMClass=Unify-qt
-   EOF
-   ```
+```bash
+chmod +x UnifyWallet-Lite-x86_64.AppImage
+./UnifyWallet-Lite-x86_64.AppImage
+```
 
 > **Existing wallet from the container build?** The old Docker launcher
 > created `data/` as root. Before opening that same datadir with the
 > AppImage (which runs as your user), fix ownership once:
 > `sudo chown -R $USER:$USER /path/to/data`
-> Otherwise the wallet errors with a datadir-lock failure.
 
 ![AppImage running natively on the host](screenshots/appimage-screenshot.png)
 
@@ -92,32 +91,22 @@ height 15000, and the relay answers from CA, DE, PT, RU, TR and US.
 
 ## Windows
 
-Download **`UnifyWallet-Setup-Windows-x86_64.exe`** (NSIS installer, 30 MB)
-or **`UnifyWallet-Windows-x86_64.zip`** (portable bundle) from the
-[latest release](https://github.com/zastils/unify-wallet/releases/latest).
-The bundle contains `unify-qt.exe` + Qt6/MinGW runtime DLLs, the
+Download from the [Windows release](https://github.com/zastils/unify-wallet/releases/tag/v1.3.0.5-win64):
+
+- **Full wallet:** `UnifyWallet-Setup-Windows-x86_64.exe` (installer) or `UnifyWallet-Windows-x86_64.zip` (portable)
+- **Lite SPV wallet:** `UnifyWallet-Lite-Setup-Windows-x86_64.exe` (installer) or `UnifyWallet-Lite-Windows-x86_64.zip` (portable)
+
+The full wallet bundle contains `unify-qt.exe` + Qt6/MinGW runtime DLLs, the
 `platforms/qwindows.dll` plugin, and OpenSSL's `ossl-modules/legacy.dll`
 (RIPEMD160) — no other installs needed. Default datadir is
 `%APPDATA%\Unify\`; pass `-datadir=C:\path\to\data` for an existing wallet.
-The installer is **unsigned** (no code-signing certificate yet), so Windows
-SmartScreen may warn on first run — verify the SHA-256 in `SHA256SUMS.txt`.
+The installers are **unsigned** (no code-signing certificate yet), so Windows
+SmartScreen may warn on first run.
 See [`README-WINDOWS.md`](README-WINDOWS.md) for build details and the
 Berkeley DB note (Windows bundles BDB 18.1.40; **back up your datadir
 before first opening it with a new build**).
 
 ![Windows wallet running under Wine](screenshots/windows-screenshot.png)
-
-## Other downloads
-
-The [latest release](https://github.com/zastils/unify-wallet/releases/latest)
-also carries the bare binaries (Linux x86-64 ELF, for use with the legacy
-`unify-qt4-runtime` container — see `scripts/`):
-
-| Asset | Contents |
-|---|---|
-| `UnifyQtWallet-x86_64.AppImage` | Modern wallet, self-contained (recommended) |
-| `UnifyWallet-Setup-Windows-x86_64.exe` | Windows installer (NSIS, x86-64) |
-| `UnifyWallet-Windows-x86_64.zip` | Windows portable bundle |
 | `unify-qt-modern` | Same wallet, bare binary (needs the container libs) |
 | `unify-qt` | Original wallet, unthemed |
 | `unifyd` | Headless daemon (RPC) |
