@@ -333,19 +333,7 @@ QString QmlWalletBridge::spvDebug() const
     extern bool fSPVHeadersLoaded;
     if (fSPV && !fSPVHeadersLoaded) {
         fSPVHeadersLoaded = true;
-        std::thread([this](){
-            // Auto-import bootstrap from Downloads only on fresh data (no existing headers checkpoint)
-            try {
-                boost::filesystem::path existing = GetDataDir() / "spvheaders.dat";
-                bool hasExisting = boost::filesystem::exists(existing) && boost::filesystem::file_size(existing) > 1024*1024;
-                if (!hasExisting) {
-                    QString msg = this->importBootstrap();
-                    if (msg.startsWith("Imported bootstrap"))
-                        printf("SPV: auto-imported bootstrap: %s\n", msg.toStdString().c_str());
-                }
-            } catch (...) {}
-            LoadSPVHeaders();
-        }).detach();
+        std::thread([](){ LoadSPVHeaders(); }).detach();
         std::thread([](){
             MilliSleep(45000);
             if (!pwalletMain) return;

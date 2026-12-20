@@ -28,6 +28,7 @@ ApplicationWindow {
 
     property int currentPage: 1
     property bool compact: width < 760
+    property bool showDebug: false
     property color bg: "#0b1118"
     property color panel: "#121b26"
     property color panel2: "#182333"
@@ -142,8 +143,7 @@ ApplicationWindow {
                         {label: "Receive", idx: 3},
                         {label: "Transactions", idx: 4},
                         {label: "Wallet", idx: 5},
-                        {label: "Network", idx: 6},
-                        {label: "Debug", idx: 0}
+                        {label: "Network", idx: 6}
                     ]
                     delegate: Rectangle {
                         Layout.fillWidth: true
@@ -220,8 +220,7 @@ ApplicationWindow {
                                 {label: "Receive", idx: 3},
                                 {label: "Transactions", idx: 4},
                                 {label: "Wallet", idx: 5},
-                                {label: "Network", idx: 6},
-                                {label: "Debug", idx: 0}
+                                {label: "Network", idx: 6}
                             ]
                             delegate: Rectangle {
                                 height: parent.height
