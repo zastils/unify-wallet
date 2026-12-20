@@ -730,7 +730,7 @@ ApplicationWindow {
                         Text { visible: false; text: "Wallet lock"; color: "#1fb6e6"; font.pixelSize: 16; font.bold: true }
                         TextField {
                             id: passField
-                            visible: false
+                            visible: wallet.locked
                             Layout.fillWidth: true
                             Layout.preferredWidth: compact ? -1 : 360
                             Layout.maximumWidth: compact ? -1 : 420
@@ -750,6 +750,7 @@ ApplicationWindow {
                             columnSpacing: 10
                             rowSpacing: 10
                             Button {
+                                visible: wallet.locked
                                 Layout.fillWidth: compact
                                 text: "Unlock"
                                 padding: 10
@@ -758,6 +759,7 @@ ApplicationWindow {
                                 onClicked: { wallet.unlock(passField.text, false); passField.text = "" }
                             }
                             Button {
+                                visible: false
                                 Layout.fillWidth: compact
                                 text: "Unlock for staking only"
                                 padding: 10
