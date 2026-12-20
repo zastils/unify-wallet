@@ -760,7 +760,7 @@ ApplicationWindow {
                         Rectangle { Layout.fillWidth: true; height: 1; color: line }
                         Text { text: "SPV bootstrap"; color: "#1fb6e6"; font.pixelSize: 16; font.bold: true }
                         Text { text: "Download the bootstrap, extract into Download, then import. The app will close to apply it."; color: muted; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                        RowLayout {
+                        ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 10
                             Button {
