@@ -1312,6 +1312,7 @@ void ThreadOpenConnections()
                         if (!pnode->fInbound) { fAlready = true; break; }
                 }
                 if (fAlready && mapMultiArgs["-connect"].size() == 1) continue;
+                printf("SPVNET: connect-loop trying %s\n", strAddr.c_str());
                 CAddress addr;
                 OpenNetworkConnection(addr, NULL, strAddr.c_str());
                 for (int i = 0; i < 10 && i < nLoop; i++)
@@ -1407,8 +1408,10 @@ void ThreadOpenConnections()
             break;
         }
 
-        if (addrConnect.IsValid())
+        if (addrConnect.IsValid()) {
+            printf("SPVNET: opencon-normal trying %s\n", addrConnect.ToString().c_str());
             OpenNetworkConnection(addrConnect, &grant);
+        }
     }
 }
 
@@ -1430,6 +1433,7 @@ void ThreadOpenAddedConnections()
             BOOST_FOREACH(string& strAddNode, lAddresses) {
                 CAddress addr;
                 CSemaphoreGrant grant(*semOutbound);
+                printf("SPVNET: addcon-name trying %s\n", strAddNode.c_str());
                 OpenNetworkConnection(addr, &grant, strAddNode.c_str());
                 MilliSleep(500);
             }
@@ -1477,6 +1481,7 @@ void ThreadOpenAddedConnections()
         BOOST_FOREACH(vector<CService>& vserv, lservAddressesToAdd)
         {
             CSemaphoreGrant grant(*semOutbound);
+            printf("SPVNET: addcon-resolved trying %s\n", vserv[i % vserv.size()].ToString().c_str());
             OpenNetworkConnection(CAddress(vserv[i % vserv.size()]), &grant);
             MilliSleep(500);
         }
@@ -1506,6 +1511,7 @@ bool OpenNetworkConnection(const CAddress& addrConnect, CSemaphoreGrant *grantOu
                 return false;
         }
     }
+    printf("SPVNET: OpenNetworkConnection dest=%s\n", strDest ? strDest : addrConnect.ToString().c_str());
 
     CNode* pnode = ConnectNode(addrConnect, strDest);
     boost::this_thread::interruption_point();
