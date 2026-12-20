@@ -30,6 +30,13 @@
 #include "splashscreen.h"
 #include "qmlbridge.h"
 
+class RecentTxProxy : public QSortFilterProxyModel {
+public:
+    explicit RecentTxProxy(QObject* parent=nullptr):QSortFilterProxyModel(parent){ setDynamicSortFilter(true); }
+protected:
+    bool filterAcceptsRow(int source_row, const QModelIndex&) const override { return source_row < 3; }
+};
+
 #include <stdint.h>
 
 Q_DECLARE_METATYPE(bool*)
@@ -190,14 +197,21 @@ int main(int argc, char *argv[])
                 engine.rootContext()->setContextProperty("client", &clientBridge);
                 QAbstractItemModel* txSrc = walletModel ? (QAbstractItemModel*)walletModel->getTransactionTableModel() : nullptr;
                 QObject* txModel = nullptr;
+                QSortFilterProxyModel* recentModel = nullptr;
                 if (txSrc) {
                     TxLimitProxy* p = new TxLimitProxy(&engine);
                     p->setSourceModel(txSrc);
                     p->sort(TransactionTableModel::Date, Qt::DescendingOrder);
                     walletBridge.setTxProxy(p);
                     txModel = p;
+
+                    RecentTxProxy* r = new RecentTxProxy(&engine);
+                    r->setSourceModel(txSrc);
+                    r->sort(TransactionTableModel::Date, Qt::DescendingOrder);
+                    recentModel = r;
                 }
                 engine.rootContext()->setContextProperty("transactions", txModel);
+                engine.rootContext()->setContextProperty("recentTransactions", recentModel);
                 engine.rootContext()->setContextProperty("addresses", &receiveProxy);
                 engine.rootContext()->setContextProperty("walletModel", walletModel ? (QObject*)walletModel : (QObject*)nullptr);
 

@@ -443,12 +443,11 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 clip: true
-                                model: transactions
+                                model: recentTransactions
                                 spacing: 6
                                 delegate: Rectangle {
                                     width: ListView.view.width
-                                    visible: index < 3
-                                    height: visible ? 56 : 0
+                                    height: 56
                                     radius: 10
                                     color: panel2
                                     RowLayout {
