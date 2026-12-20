@@ -26,7 +26,7 @@ ApplicationWindow {
     palette.dark: "#0b1118"
     palette.light: "#5fd4ff"
 
-    property int currentPage: 0
+    property int currentPage: 1
     property bool compact: width < 760
     property color bg: "#0b1118"
     property color panel: "#121b26"
@@ -137,13 +137,13 @@ ApplicationWindow {
 
                 Repeater {
                     model: [
-                        {label: "Debug", idx: 0},
                         {label: "Overview", idx: 1},
                         {label: "Send", idx: 2},
                         {label: "Receive", idx: 3},
                         {label: "Transactions", idx: 4},
                         {label: "Wallet", idx: 5},
-                        {label: "Network", idx: 6}
+                        {label: "Network", idx: 6},
+                        {label: "Debug", idx: 0}
                     ]
                     delegate: Rectangle {
                         Layout.fillWidth: true
@@ -215,13 +215,13 @@ ApplicationWindow {
                         height: parent.height
                         Repeater {
                             model: [
-                                {label: "Debug", idx: 0},
                                 {label: "Overview", idx: 1},
                                 {label: "Send", idx: 2},
                                 {label: "Receive", idx: 3},
                                 {label: "Transactions", idx: 4},
                                 {label: "Wallet", idx: 5},
-                                {label: "Network", idx: 6}
+                                {label: "Network", idx: 6},
+                                {label: "Debug", idx: 0}
                             ]
                             delegate: Rectangle {
                                 height: parent.height
