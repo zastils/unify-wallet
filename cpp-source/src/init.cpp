@@ -866,10 +866,11 @@ bool AppInit2(boost::thread_group& threadGroup)
     if (fSPV) {
         printf("SPV mode enabled (experimental): downloading headers/filtered blocks only, staking disabled\n");
         SoftSetBoolArg("-staking", false);
-        if (mapArgs.count("-addnode") == 0)
+        // Avoid duplicate connections when user has explicit connect/addnode configured
+        if (mapArgs.count("-addnode") == 0 && mapArgs.count("-connect") == 0) {
             mapMultiArgs["-addnode"].push_back("62.83.182.165");
-        if (mapArgs.count("-connect") == 0)
             mapMultiArgs["-addnode"].push_back("88.255.37.213");
+        }
         std::thread([](){
             for (;;) {
                 MilliSleep(60000);
