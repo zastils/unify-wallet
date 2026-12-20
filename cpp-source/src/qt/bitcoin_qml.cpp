@@ -35,6 +35,11 @@ public:
     explicit RecentTxProxy(QObject* parent=nullptr):QSortFilterProxyModel(parent){ setDynamicSortFilter(true); }
 protected:
     bool filterAcceptsRow(int source_row, const QModelIndex&) const override { return source_row < 3; }
+    bool lessThan(const QModelIndex &left, const QModelIndex &right) const override {
+        QVariant l = sourceModel()->data(sourceModel()->index(left.row(), 1), Qt::EditRole);
+        QVariant r = sourceModel()->data(sourceModel()->index(right.row(), 1), Qt::EditRole);
+        return l.toLongLong() < r.toLongLong();
+    }
 };
 
 #include <stdint.h>

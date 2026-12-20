@@ -22,6 +22,12 @@ protected:
         int start = m_page * 20;
         return source_row >= start && source_row < start + 20;
     }
+    bool lessThan(const QModelIndex &left, const QModelIndex &right) const override {
+        // sort by Date column desc by default
+        QVariant l = sourceModel()->data(sourceModel()->index(left.row(), 1), Qt::EditRole);
+        QVariant r = sourceModel()->data(sourceModel()->index(right.row(), 1), Qt::EditRole);
+        return l.toLongLong() < r.toLongLong();
+    }
 private:
     int m_page = 0;
 };
