@@ -9,6 +9,17 @@ class ClientModel;
 class WalletModel;
 class OptionsModel;
 
+class TxSortProxy : public QSortFilterProxyModel {
+public:
+    explicit TxSortProxy(QObject* parent=nullptr):QSortFilterProxyModel(parent){ setDynamicSortFilter(true); }
+protected:
+    bool lessThan(const QModelIndex &left, const QModelIndex &right) const override {
+        QVariant l = sourceModel()->data(sourceModel()->index(left.row(), 1), Qt::EditRole);
+        QVariant r = sourceModel()->data(sourceModel()->index(right.row(), 1), Qt::EditRole);
+        return l.toLongLong() > r.toLongLong(); // newest first
+    }
+};
+
 class TxLimitProxy : public QSortFilterProxyModel {
 public:
     explicit TxLimitProxy(QObject* parent=nullptr):QSortFilterProxyModel(parent){ setDynamicSortFilter(true); }
@@ -18,12 +29,9 @@ public:
     void nextPage() { if ((m_page+1)*20 < totalRows()) { m_page++; invalidateFilter(); } }
     void prevPage() { if (m_page>0) { m_page--; invalidateFilter(); } }
 protected:
-    bool filterAcceptsRow(int, const QModelIndex&) const override { return true; }
-    bool lessThan(const QModelIndex &left, const QModelIndex &right) const override {
-        // sort by Date column desc by default
-        QVariant l = sourceModel()->data(sourceModel()->index(left.row(), 1), Qt::EditRole);
-        QVariant r = sourceModel()->data(sourceModel()->index(right.row(), 1), Qt::EditRole);
-        return l.toLongLong() > r.toLongLong(); // newest first
+    bool filterAcceptsRow(int source_row, const QModelIndex&) const override {
+        int start = m_page * 20;
+        return source_row >= start && source_row < start + 20;
     }
 private:
     int m_page = 0;

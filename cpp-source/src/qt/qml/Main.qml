@@ -447,8 +447,7 @@ ApplicationWindow {
                                 spacing: 0
                                 delegate: Item {
                                     width: ListView.view.width
-                                    visible: index < 3
-                                    height: visible ? 62 : 0
+                                    height: 62
                                     Rectangle {
                                         anchors.fill: parent
                                         anchors.bottomMargin: 6
@@ -651,8 +650,7 @@ ApplicationWindow {
                             spacing: 0
                             delegate: Item {
                                 width: ListView.view.width
-                                visible: index >= wallet.txPage * 20 && index < (wallet.txPage + 1) * 20
-                                height: visible ? 66 : 0
+                                height: 66
                                 Rectangle {
                                     anchors.fill: parent
                                     anchors.bottomMargin: 6

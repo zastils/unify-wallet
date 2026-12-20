@@ -34,12 +34,7 @@ class RecentTxProxy : public QSortFilterProxyModel {
 public:
     explicit RecentTxProxy(QObject* parent=nullptr):QSortFilterProxyModel(parent){ setDynamicSortFilter(true); }
 protected:
-    bool filterAcceptsRow(int, const QModelIndex&) const override { return true; }
-    bool lessThan(const QModelIndex &left, const QModelIndex &right) const override {
-        QVariant l = sourceModel()->data(sourceModel()->index(left.row(), 1), Qt::EditRole);
-        QVariant r = sourceModel()->data(sourceModel()->index(right.row(), 1), Qt::EditRole);
-        return l.toLongLong() > r.toLongLong(); // newest first
-    }
+    bool filterAcceptsRow(int source_row, const QModelIndex&) const override { return source_row < 3; }
 };
 
 #include <stdint.h>
@@ -204,17 +199,18 @@ int main(int argc, char *argv[])
                 QObject* txModel = nullptr;
                 QSortFilterProxyModel* recentModel = nullptr;
                 if (txSrc) {
+                    TxSortProxy* sortProxy = new TxSortProxy(&engine);
+                    sortProxy->setSourceModel(txSrc);
+                    sortProxy->setSortRole(Qt::EditRole);
+                    sortProxy->sort(TransactionTableModel::Date, Qt::AscendingOrder);
+
                     TxLimitProxy* p = new TxLimitProxy(&engine);
-                    p->setSourceModel(txSrc);
-                    p->setSortRole(TransactionTableModel::DateRole);
-                    p->sort(TransactionTableModel::Date, Qt::AscendingOrder);
+                    p->setSourceModel(sortProxy);
                     walletBridge.setTxProxy(p);
                     txModel = p;
 
                     RecentTxProxy* r = new RecentTxProxy(&engine);
-                    r->setSourceModel(txSrc);
-                    r->setSortRole(TransactionTableModel::DateRole);
-                    r->sort(TransactionTableModel::Date, Qt::AscendingOrder);
+                    r->setSourceModel(sortProxy);
                     recentModel = r;
                 }
                 engine.rootContext()->setContextProperty("transactions", txModel);
