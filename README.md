@@ -129,7 +129,8 @@ getbalance      -> 0
 | Linux (container) | ✅ Works — `scripts/run-unify-qt.sh`, `scripts/run-unifyd.sh` |
 | Windows (x86-64) | ✅ Works — Qt6/OpenSSL 3 port, installer + portable zip; verified under Wine (GUI renders, wallet/datadir created, cross-open with Linux datadirs both ways after clean shutdown) |
 | macOS | ❌ Not yet — Qt6 port is done, needs a macOS build/signing pass |
-| Mobile | ❌ Not yet — needs a light-client design (a phone can't run the full node) |
+| Android (Lite SPV) | ✅ Available — Qt6/QML SPV-lite wallet (no full chain download, no staking) |
+| iOS | ❌ Not yet |
 
 ## What was modernized (wallet core untouched)
 
