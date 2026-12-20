@@ -196,7 +196,7 @@ ApplicationWindow {
                 height: width
                 source: "qrc:/qml/unify.png"
                 fillMode: Image.PreserveAspectFit
-                opacity: 0.06
+                opacity: 0.07
                 smooth: true
             }
 
@@ -312,7 +312,7 @@ ApplicationWindow {
 
                 // Debug
                 Rectangle {
-                    radius: 16; color: panel; border.color: line
+                    radius: 16; color: "#CC121b26"; border.color: line
                     ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: compact ? 14 : 28
@@ -499,7 +499,7 @@ ApplicationWindow {
 
                 // Send
                 Rectangle {
-                    radius: 16; color: panel; border.color: line
+                    radius: 16; color: "#CC121b26"; border.color: line
                     ColumnLayout {
                         anchors.fill: parent; anchors.margins: compact ? 14 : 28; spacing: 16
                         Text { text: "Send UNIFY"; color: "#1fb6e6"; font.pixelSize: 22; font.bold: true }
@@ -584,7 +584,7 @@ ApplicationWindow {
 
                 // Receive
                 Rectangle {
-                    radius: 16; color: panel; border.color: line
+                    radius: 16; color: "#CC121b26"; border.color: line
                     ColumnLayout {
                         anchors.fill: parent; anchors.margins: compact ? 14 : 28; spacing: 16
                         Text { text: "Receive UNIFY"; color: "#1fb6e6"; font.pixelSize: 22; font.bold: true }
@@ -658,7 +658,7 @@ ApplicationWindow {
 
                 // Transactions
                 Rectangle {
-                    radius: 16; color: panel; border.color: line
+                    radius: 16; color: "#CC121b26"; border.color: line
                     ColumnLayout {
                         anchors.fill: parent; anchors.margins: compact ? 12 : 22; spacing: 12
                         Text { text: "Transactions"; color: "#1fb6e6"; font.pixelSize: 22; font.bold: true }
@@ -719,7 +719,7 @@ ApplicationWindow {
 
                 // Wallet
                 Rectangle {
-                    radius: 16; color: panel; border.color: line
+                    radius: 16; color: "#CC121b26"; border.color: line
                     ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: compact ? 14 : 28
@@ -748,7 +748,7 @@ ApplicationWindow {
                 }
                 // Network
                 Rectangle {
-                    radius: 16; color: panel; border.color: line
+                    radius: 16; color: "#CC121b26"; border.color: line
                     Flickable {
                         anchors.fill: parent
                         contentWidth: width
