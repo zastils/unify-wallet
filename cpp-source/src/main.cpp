@@ -616,24 +616,26 @@ bool LoadSPVHeaders()
                     nBestHeight = pindexBest->nHeight;
                     nTimeBestReceived = GetTime();
                     if (fReorg && pwalletMain) {
-                        // Conservative refresh: if tx's block is no longer in main chain, remap from SPV tx->block map when possible
+                        // Conservative replay/refresh: remap all wallet txs from SPV tx->block map against current main chain
                         std::map<uint256,uint256> txBlockCopy;
                         { LOCK(cs_spvtx); txBlockCopy = mapSPVTxBlock; }
                         LOCK(pwalletMain->cs_wallet);
                         for (auto &it : pwalletMain->mapWallet) {
-                            if (it.second.hashBlock == 0) continue;
-                            std::map<uint256, CBlockIndex*>::iterator mi = mapBlockIndex.find(it.second.hashBlock);
-                            bool inMain = (mi != mapBlockIndex.end() && mi->second && mi->second->IsInMainChain());
-                            if (inMain) continue;
                             std::map<uint256,uint256>::iterator mt = txBlockCopy.find(it.first);
                             if (mt != txBlockCopy.end()) {
                                 std::map<uint256, CBlockIndex*>::iterator mi2 = mapBlockIndex.find(mt->second);
                                 if (mi2 != mapBlockIndex.end() && mi2->second && mi2->second->IsInMainChain()) {
                                     it.second.hashBlock = mt->second;
+                                    it.second.fMerkleVerified = false;
                                     continue;
                                 }
                             }
-                            it.second.hashBlock = 0; // unknown on new main chain
+                            // No known main-chain mapping; clear only if previously set to a non-main-chain block
+                            if (it.second.hashBlock != 0) {
+                                std::map<uint256, CBlockIndex*>::iterator mi = mapBlockIndex.find(it.second.hashBlock);
+                                bool inMain = (mi != mapBlockIndex.end() && mi->second && mi->second->IsInMainChain());
+                                if (!inMain) it.second.hashBlock = 0;
+                            }
                         }
                     }
 
@@ -5253,24 +5255,26 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                     nBestHeight = pindexBest->nHeight;
                     nTimeBestReceived = GetTime();
                     if (fReorg && pwalletMain) {
-                        // Conservative refresh: if tx's block is no longer in main chain, remap from SPV tx->block map when possible
+                        // Conservative replay/refresh: remap all wallet txs from SPV tx->block map against current main chain
                         std::map<uint256,uint256> txBlockCopy;
                         { LOCK(cs_spvtx); txBlockCopy = mapSPVTxBlock; }
                         LOCK(pwalletMain->cs_wallet);
                         for (auto &it : pwalletMain->mapWallet) {
-                            if (it.second.hashBlock == 0) continue;
-                            std::map<uint256, CBlockIndex*>::iterator mi = mapBlockIndex.find(it.second.hashBlock);
-                            bool inMain = (mi != mapBlockIndex.end() && mi->second && mi->second->IsInMainChain());
-                            if (inMain) continue;
                             std::map<uint256,uint256>::iterator mt = txBlockCopy.find(it.first);
                             if (mt != txBlockCopy.end()) {
                                 std::map<uint256, CBlockIndex*>::iterator mi2 = mapBlockIndex.find(mt->second);
                                 if (mi2 != mapBlockIndex.end() && mi2->second && mi2->second->IsInMainChain()) {
                                     it.second.hashBlock = mt->second;
+                                    it.second.fMerkleVerified = false;
                                     continue;
                                 }
                             }
-                            it.second.hashBlock = 0; // unknown on new main chain
+                            // No known main-chain mapping; clear only if previously set to a non-main-chain block
+                            if (it.second.hashBlock != 0) {
+                                std::map<uint256, CBlockIndex*>::iterator mi = mapBlockIndex.find(it.second.hashBlock);
+                                bool inMain = (mi != mapBlockIndex.end() && mi->second && mi->second->IsInMainChain());
+                                if (!inMain) it.second.hashBlock = 0;
+                            }
                         }
                     }
 
