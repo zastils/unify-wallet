@@ -658,8 +658,6 @@ ApplicationWindow {
                                     anchors.bottomMargin: 6
                                     radius: 10
                                     color: panel2
-                                radius: 10
-                                color: panel2
                                     RowLayout {
                                         anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14
                                         Column { Layout.fillWidth: true; spacing: 3
