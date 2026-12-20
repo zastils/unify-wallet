@@ -1498,6 +1498,14 @@ bool OpenNetworkConnection(const CAddress& addrConnect, CSemaphoreGrant *grantOu
             return false;
     if (strDest && FindNode(strDest))
         return false;
+    if (strDest) {
+        CService addrResolved;
+        if (Lookup(strDest, addrResolved, GetDefaultPort(), fNameLookup && !HaveNameProxy()))
+        {
+            if (FindNode((CNetAddr)addrResolved) || FindNode(addrResolved.ToStringIPPort().c_str()))
+                return false;
+        }
+    }
 
     CNode* pnode = ConnectNode(addrConnect, strDest);
     boost::this_thread::interruption_point();
