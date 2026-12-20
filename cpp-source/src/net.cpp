@@ -1303,6 +1303,15 @@ void ThreadOpenConnections()
             ProcessOneShot();
             BOOST_FOREACH(string strAddr, mapMultiArgs["-connect"])
             {
+                if (FindNode(strAddr.c_str())) continue;
+                // also avoid duplicate when node name differs (resolved ip:port)
+                bool fAlready = false;
+                {
+                    LOCK(cs_vNodes);
+                    BOOST_FOREACH(CNode* pnode, vNodes)
+                        if (!pnode->fInbound) { fAlready = true; break; }
+                }
+                if (fAlready && mapMultiArgs["-connect"].size() == 1) continue;
                 CAddress addr;
                 OpenNetworkConnection(addr, NULL, strAddr.c_str());
                 for (int i = 0; i < 10 && i < nLoop; i++)
