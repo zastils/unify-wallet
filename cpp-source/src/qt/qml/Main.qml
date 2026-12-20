@@ -444,22 +444,26 @@ ApplicationWindow {
                                 Layout.fillHeight: true
                                 clip: true
                                 model: recentTransactions
-                                spacing: 6
-                                delegate: Rectangle {
+                                spacing: 0
+                                delegate: Item {
                                     width: ListView.view.width
                                     visible: index < 3
-                                    height: visible ? 56 : 0
-                                    radius: 10
-                                    color: panel2
-                                    RowLayout {
-                                        anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14
-                                        Column {
-                                            Layout.fillWidth: true
-                                            spacing: 3
-                                            Text { text: (model.label && String(model.label).length > 0) ? model.label : (model.address || "Transaction"); color: textColor; font.pixelSize: 13; elide: Text.ElideRight; width: parent.width }
-                                            Text { text: model.date ? Qt.formatDateTime(model.date, "yyyy-MM-dd hh:mm") : ""; color: muted; font.pixelSize: 11 }
+                                    height: visible ? 62 : 0
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        anchors.bottomMargin: 6
+                                        radius: 10
+                                        color: panel2
+                                        RowLayout {
+                                            anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14
+                                            Column {
+                                                Layout.fillWidth: true
+                                                spacing: 3
+                                                Text { text: (model.label && String(model.label).length > 0) ? model.label : (model.address || "Transaction"); color: textColor; font.pixelSize: 13; elide: Text.ElideRight; width: parent.width }
+                                                Text { text: model.date ? Qt.formatDateTime(model.date, "yyyy-MM-dd hh:mm") : ""; color: muted; font.pixelSize: 11 }
+                                            }
+                                            Text { text: model.formattedAmount || ""; color: (String(model.formattedAmount||"").indexOf("-") >= 0) ? danger : good; font.pixelSize: 13; font.bold: true }
                                         }
-                                        Text { text: model.formattedAmount || ""; color: (String(model.formattedAmount||"").indexOf("-") >= 0) ? danger : good; font.pixelSize: 13; font.bold: true }
                                     }
                                 }
                                 Text {
@@ -644,20 +648,26 @@ ApplicationWindow {
                             Layout.fillHeight: true
                             clip: true
                             model: transactions
-                            spacing: 6
-                            delegate: Rectangle {
+                            spacing: 0
+                            delegate: Item {
                                 width: ListView.view.width
                                 visible: index >= wallet.txPage * 20 && index < (wallet.txPage + 1) * 20
-                                height: visible ? 60 : 0
+                                height: visible ? 66 : 0
+                                Rectangle {
+                                    anchors.fill: parent
+                                    anchors.bottomMargin: 6
+                                    radius: 10
+                                    color: panel2
                                 radius: 10
                                 color: panel2
-                                RowLayout {
-                                    anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14
-                                    Column { Layout.fillWidth: true; spacing: 3
-                                        Text { text: (model.label && String(model.label).length > 0) ? model.label : (model.address || "Transaction"); color: textColor; font.pixelSize: 13; elide: Text.ElideRight; width: parent.width }
-                                        Text { text: (model.date ? Qt.formatDateTime(model.date, "yyyy-MM-dd hh:mm") : "") + (model.address ? "  •  " + model.address : ""); color: muted; font.pixelSize: 11; elide: Text.ElideMiddle; width: parent.width }
+                                    RowLayout {
+                                        anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14
+                                        Column { Layout.fillWidth: true; spacing: 3
+                                            Text { text: (model.label && String(model.label).length > 0) ? model.label : (model.address || "Transaction"); color: textColor; font.pixelSize: 13; elide: Text.ElideRight; width: parent.width }
+                                            Text { text: (model.date ? Qt.formatDateTime(model.date, "yyyy-MM-dd hh:mm") : "") + (model.address ? "  •  " + model.address : ""); color: muted; font.pixelSize: 11; elide: Text.ElideMiddle; width: parent.width }
+                                        }
+                                        Text { text: model.formattedAmount || ""; color: (String(model.formattedAmount||"").indexOf("-") >= 0) ? danger : good; font.pixelSize: 14; font.bold: true }
                                     }
-                                    Text { text: model.formattedAmount || ""; color: (String(model.formattedAmount||"").indexOf("-") >= 0) ? danger : good; font.pixelSize: 14; font.bold: true }
                                 }
                             }
                             Text { anchors.centerIn: parent; visible: !parent.model || (parent.count !== undefined && parent.count === 0); text: "No transactions yet"; color: muted; font.pixelSize: 14 }
