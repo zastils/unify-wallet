@@ -48,7 +48,6 @@ public:
     Q_PROPERTY(QString spvSaveStatus READ spvSaveStatus NOTIFY changed)
     bool spvMode() const;
     bool hasCheckpoint() const;
-    bool hasCheckpoint() const;
     QString spvSaveStatus() const;
 
 signals:
