@@ -213,6 +213,14 @@ ApplicationWindow {
                         id: navRow
                         spacing: 6
                         height: parent.height
+                        Image {
+                            source: "qrc:/qml/unify.png"
+                            width: 28
+                            height: 28
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
                         Repeater {
                             model: [
                                 {label: "Overview", idx: 1},
