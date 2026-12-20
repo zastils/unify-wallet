@@ -5157,12 +5157,26 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                     return true;
                 }
 
-                // NOTE: cannot reliably distinguish PoW/PoS from header alone here; skip PoW target check in SPV PoC.
+                // Basic header sanity (full PoS kernel validation not possible in SPV without block tx data)
+                if (pindex->nBits == 0 || hash == 0)
+                {
+                    mapBlockIndex.erase(hash);
+                    delete pindexNew;
+                    strSPVStatus = "bad header";
+                    return true;
+                }
                 if (pindex->GetBlockTime() > GetAdjustedTime() + 2 * 60 * 60)
                 {
                     mapBlockIndex.erase(hash);
                     delete pindexNew;
                     strSPVStatus = "header time too new";
+                    return true;
+                }
+                if (pindex->pprev && pindex->GetBlockTime() < pindex->pprev->GetBlockTime() - 60*60)
+                {
+                    mapBlockIndex.erase(hash);
+                    delete pindexNew;
+                    strSPVStatus = "header time too old";
                     return true;
                 }
                 if (!Checkpoints::CheckHardened(pindex->nHeight, hash))
