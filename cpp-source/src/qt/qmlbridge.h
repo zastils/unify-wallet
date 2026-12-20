@@ -18,10 +18,7 @@ public:
     void nextPage() { if ((m_page+1)*20 < totalRows()) { m_page++; invalidateFilter(); } }
     void prevPage() { if (m_page>0) { m_page--; invalidateFilter(); } }
 protected:
-    bool filterAcceptsRow(int source_row, const QModelIndex&) const override {
-        int start = m_page * 20;
-        return source_row >= start && source_row < start + 20;
-    }
+    bool filterAcceptsRow(int, const QModelIndex&) const override { return true; }
     bool lessThan(const QModelIndex &left, const QModelIndex &right) const override {
         // sort by Date column desc by default
         QVariant l = sourceModel()->data(sourceModel()->index(left.row(), 1), Qt::EditRole);

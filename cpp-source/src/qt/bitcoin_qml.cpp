@@ -34,7 +34,7 @@ class RecentTxProxy : public QSortFilterProxyModel {
 public:
     explicit RecentTxProxy(QObject* parent=nullptr):QSortFilterProxyModel(parent){ setDynamicSortFilter(true); }
 protected:
-    bool filterAcceptsRow(int source_row, const QModelIndex&) const override { return source_row < 3; }
+    bool filterAcceptsRow(int, const QModelIndex&) const override { return true; }
     bool lessThan(const QModelIndex &left, const QModelIndex &right) const override {
         QVariant l = sourceModel()->data(sourceModel()->index(left.row(), 1), Qt::EditRole);
         QVariant r = sourceModel()->data(sourceModel()->index(right.row(), 1), Qt::EditRole);
@@ -207,14 +207,14 @@ int main(int argc, char *argv[])
                     TxLimitProxy* p = new TxLimitProxy(&engine);
                     p->setSourceModel(txSrc);
                     p->setSortRole(TransactionTableModel::DateRole);
-                    p->sort(TransactionTableModel::Status, Qt::DescendingOrder);
+                    p->sort(TransactionTableModel::Date, Qt::AscendingOrder);
                     walletBridge.setTxProxy(p);
                     txModel = p;
 
                     RecentTxProxy* r = new RecentTxProxy(&engine);
                     r->setSourceModel(txSrc);
                     r->setSortRole(TransactionTableModel::DateRole);
-                    r->sort(TransactionTableModel::Status, Qt::DescendingOrder);
+                    r->sort(TransactionTableModel::Date, Qt::AscendingOrder);
                     recentModel = r;
                 }
                 engine.rootContext()->setContextProperty("transactions", txModel);

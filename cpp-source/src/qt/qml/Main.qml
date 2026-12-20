@@ -447,7 +447,8 @@ ApplicationWindow {
                                 spacing: 6
                                 delegate: Rectangle {
                                     width: ListView.view.width
-                                    height: 56
+                                    visible: index < 3
+                                    height: visible ? 56 : 0
                                     radius: 10
                                     color: panel2
                                     RowLayout {
@@ -646,7 +647,8 @@ ApplicationWindow {
                             spacing: 6
                             delegate: Rectangle {
                                 width: ListView.view.width
-                                height: 60
+                                visible: index >= wallet.txPage * 20 && index < (wallet.txPage + 1) * 20
+                                height: visible ? 60 : 0
                                 radius: 10
                                 color: panel2
                                 RowLayout {
