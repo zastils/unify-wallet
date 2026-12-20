@@ -611,6 +611,16 @@ bool LoadSPVHeaders()
                     hashBestChain = pindex->GetBlockHash();
                     nBestHeight = pindexBest->nHeight;
                     nTimeBestReceived = GetTime();
+                    // Invalidate wallet txs whose block is no longer in main chain
+                    if (pwalletMain) {
+                        LOCK(pwalletMain->cs_wallet);
+                        for (auto &it : pwalletMain->mapWallet) {
+                            if (it.second.hashBlock == 0) continue;
+                            std::map<uint256, CBlockIndex*>::iterator mi = mapBlockIndex.find(it.second.hashBlock);
+                            if (mi == mapBlockIndex.end() || !mi->second || !mi->second->IsInMainChain())
+                                it.second.hashBlock = 0;
+                        }
+                    }
                 }
                 {
                     LOCK(cs_spvheaders);
@@ -5222,6 +5232,16 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                     hashBestChain = pindex->GetBlockHash();
                     nBestHeight = pindexBest->nHeight;
                     nTimeBestReceived = GetTime();
+                    // Invalidate wallet txs whose block is no longer in main chain
+                    if (pwalletMain) {
+                        LOCK(pwalletMain->cs_wallet);
+                        for (auto &it : pwalletMain->mapWallet) {
+                            if (it.second.hashBlock == 0) continue;
+                            std::map<uint256, CBlockIndex*>::iterator mi = mapBlockIndex.find(it.second.hashBlock);
+                            if (mi == mapBlockIndex.end() || !mi->second || !mi->second->IsInMainChain())
+                                it.second.hashBlock = 0;
+                        }
+                    }
                 }
                 {
                     LOCK(cs_spvheaders);
