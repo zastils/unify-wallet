@@ -17,6 +17,9 @@
 
 #include <QClipboard>
 #include <QGuiApplication>
+#include <QDir>
+#include <QFile>
+#include <QIODevice>
 #include <QSortFilterProxyModel>
 #include <QFile>
 #include <QFileInfo>
@@ -398,6 +401,73 @@ QString QmlWalletBridge::addNode(const QString &node)
     if (pnode)
         return QString("Connecting to %1").arg(node.trimmed());
     return QString("Connect requested for %1 (will retry via addnode)").arg(node.trimmed());
+}
+
+QString QmlWalletBridge::importBootstrap()
+{
+    // Look for extracted bootstrap files in common Download locations
+    QStringList dirs = {
+        "/storage/emulated/0/Download",
+        "/sdcard/Download",
+        "/storage/self/primary/Download",
+        QDir::homePath() + "/Download",
+        QDir::homePath()
+    };
+    QString foundHeaders;
+    QString foundState;
+    QString foundTar;
+    for (const QString &d : dirs) {
+        QDir dir(d);
+        if (!dir.exists()) continue;
+        if (foundHeaders.isEmpty() && dir.exists("spvheaders.dat")) foundHeaders = dir.filePath("spvheaders.dat");
+        if (foundState.isEmpty() && dir.exists("spvstate.dat")) foundState = dir.filePath("spvstate.dat");
+        if (foundTar.isEmpty() && dir.exists("unify-spv-bootstrap.tar.gz")) foundTar = dir.filePath("unify-spv-bootstrap.tar.gz");
+    }
+    if (foundHeaders.isEmpty() && !foundTar.isEmpty())
+        return "Found " + foundTar + " but auto-extract isn't supported. Extract it first (files: spvheaders.dat, spvstate.dat) into Download, then tap Import again.";
+
+    // Also accept a direct path in common locations for the full bundle name
+    if (foundHeaders.isEmpty())
+        return "No bootstrap found. Put spvheaders.dat (and spvstate.dat) in Download, then tap Import again.";
+
+    boost::filesystem::path destDir = GetDataDir();
+    try { boost::filesystem::create_directories(destDir); } catch (...) {}
+
+    auto copyFile = [](const QString &src, const boost::filesystem::path &dst) -> bool {
+        QFile in(src);
+        if (!in.open(QIODevice::ReadOnly)) return false;
+        boost::filesystem::path tmp = dst; tmp += ".tmp";
+        QFile out(QString::fromStdString(tmp.string()));
+        if (!out.open(QIODevice::WriteOnly)) { in.close(); return false; }
+        while (!in.atEnd()) {
+            QByteArray chunk = in.read(1024 * 1024);
+            if (chunk.isEmpty()) break;
+            if (out.write(chunk) != chunk.size()) { out.close(); in.close(); out.remove(); return false; }
+        }
+        out.flush(); out.close(); in.close();
+        try { if (boost::filesystem::exists(dst)) boost::filesystem::remove(dst); } catch (...) {}
+        try { boost::filesystem::rename(tmp, dst); } catch (...) { QFile::remove(QString::fromStdString(tmp.string())); return false; }
+        return true;
+    };
+
+    boost::filesystem::path dstHeaders = destDir / "spvheaders.dat";
+    if (!copyFile(foundHeaders, dstHeaders))
+        return "Failed to copy spvheaders.dat. Check storage permissions.";
+
+    bool stateCopied = false;
+    if (!foundState.isEmpty()) {
+        stateCopied = copyFile(foundState, destDir / "spvstate.dat");
+    }
+
+    // Reset in-memory SPV load state so next startup/load can use it cleanly
+    extern bool fSPVHeadersLoaded;
+    fSPVHeadersLoaded = false;
+
+    QString msg = "Imported bootstrap headers from " + foundHeaders;
+    if (stateCopied) msg += " (+ spvstate.dat)";
+    else msg += " (spvstate.dat not found, ok)";
+    msg += ". Close and reopen the wallet to apply.";
+    return msg;
 }
 
 QString QmlWalletBridge::requestSPVRescan()

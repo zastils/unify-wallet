@@ -338,6 +338,19 @@ ApplicationWindow {
                                 onClicked: debugRescanText2.text = wallet.requestSPVRescan()
                             }
                         }
+                        Button {
+                            Layout.fillWidth: true
+                            text: "Import SPV bootstrap (from Download)"
+                            padding: 10
+                            background: Rectangle { radius: 8; color: "#182333"; border.color: "#22344a" }
+                            contentItem: Text { text: parent.text; color: "#d7effb"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                            onClicked: {
+                                var msg = wallet.importBootstrap();
+                                debugRescanText2.text = msg;
+                                if (msg.indexOf("Imported bootstrap") === 0) quitTimer.start();
+                            }
+                        }
+                        Timer { id: quitTimer; interval: 1500; repeat: false; onTriggered: Qt.quit() }
                         Text { id: debugRescanText2; text: ""; color: muted; font.pixelSize: 13; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Item { Layout.fillHeight: true }
                     }
