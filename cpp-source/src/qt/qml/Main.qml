@@ -447,7 +447,7 @@ ApplicationWindow {
                                 spacing: 6
                                 delegate: Rectangle {
                                     width: ListView.view.width
-                                    visible: index < 20
+                                    visible: index < 3
                                     height: visible ? 56 : 0
                                     radius: 10
                                     color: panel2
@@ -660,6 +660,28 @@ ApplicationWindow {
                                 }
                             }
                             Text { anchors.centerIn: parent; visible: !parent.model || (parent.count !== undefined && parent.count === 0); text: "No transactions yet"; color: muted; font.pixelSize: 14 }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 10
+                            Button {
+                                text: "Previous"
+                                enabled: wallet.txPage() > 0
+                                padding: 8
+                                background: Rectangle { radius: 8; color: parent.down ? "#203044" : "#182333"; border.color: "#22344a" }
+                                contentItem: Text { text: parent.text; color: parent.enabled ? "#d7effb" : "#66788c"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                onClicked: { wallet.prevTxPage(); txPageLabel.text = "Page " + (wallet.txPage()+1) + " / " + Math.max(1, Math.ceil(wallet.txTotal()/20)); }
+                            }
+                            Text { id: txPageLabel; text: "Page " + (wallet.txPage()+1) + " / " + Math.max(1, Math.ceil(wallet.txTotal()/20)); color: muted; font.pixelSize: 12 }
+                            Button {
+                                text: "Next"
+                                enabled: ((wallet.txPage()+1)*20) < wallet.txTotal()
+                                padding: 8
+                                background: Rectangle { radius: 8; color: parent.down ? "#203044" : "#182333"; border.color: "#22344a" }
+                                contentItem: Text { text: parent.text; color: parent.enabled ? "#d7effb" : "#66788c"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                onClicked: { wallet.nextTxPage(); txPageLabel.text = "Page " + (wallet.txPage()+1) + " / " + Math.max(1, Math.ceil(wallet.txTotal()/20)); }
+                            }
+                            Item { Layout.fillWidth: true }
                         }
                     }
                 }

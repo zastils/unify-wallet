@@ -8,12 +8,7 @@
 #include <QQmlContext>
 #include <QSortFilterProxyModel>
 
-class TxLimitProxy : public QSortFilterProxyModel {
-public:
-    explicit TxLimitProxy(QObject* parent=nullptr):QSortFilterProxyModel(parent){ setDynamicSortFilter(true); }
-protected:
-    bool filterAcceptsRow(int source_row, const QModelIndex&) const override { return source_row < 20; }
-};
+
 #include <QMessageBox>
 #include <QTimer>
 #include <QTranslator>
@@ -198,6 +193,8 @@ int main(int argc, char *argv[])
                 if (txSrc) {
                     TxLimitProxy* p = new TxLimitProxy(&engine);
                     p->setSourceModel(txSrc);
+                    p->sort(TransactionTableModel::Date, Qt::DescendingOrder);
+                    walletBridge.setTxProxy(p);
                     txModel = p;
                 }
                 engine.rootContext()->setContextProperty("transactions", txModel);

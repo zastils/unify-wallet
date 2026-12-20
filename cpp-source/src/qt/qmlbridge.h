@@ -9,6 +9,23 @@ class ClientModel;
 class WalletModel;
 class OptionsModel;
 
+class TxLimitProxy : public QSortFilterProxyModel {
+public:
+    explicit TxLimitProxy(QObject* parent=nullptr):QSortFilterProxyModel(parent){ setDynamicSortFilter(true); }
+    int page() const { return m_page; }
+    int pageSize() const { return 20; }
+    int totalRows() const { return sourceModel() ? sourceModel()->rowCount() : 0; }
+    void nextPage() { if ((m_page+1)*20 < totalRows()) { m_page++; invalidateFilter(); } }
+    void prevPage() { if (m_page>0) { m_page--; invalidateFilter(); } }
+protected:
+    bool filterAcceptsRow(int source_row, const QModelIndex&) const override {
+        int start = m_page * 20;
+        return source_row >= start && source_row < start + 20;
+    }
+private:
+    int m_page = 0;
+};
+
 class QmlWalletBridge : public QObject
 {
     Q_OBJECT
@@ -40,6 +57,13 @@ public:
     Q_INVOKABLE QString executeRpc(const QString &command);
     Q_INVOKABLE QString requestSPVRescan();
     Q_INVOKABLE QString importBootstrap();
+    Q_INVOKABLE void nextTxPage();
+    Q_INVOKABLE void prevTxPage();
+    Q_PROPERTY(int txPage READ txPage NOTIFY changed)
+    Q_PROPERTY(int txTotal READ txTotal NOTIFY changed)
+    int txPage() const;
+    int txTotal() const;
+    void setTxProxy(QObject *p);
     Q_INVOKABLE QString importWalletFile(const QString &sourcePath);
     Q_INVOKABLE QString addNode(const QString &node);
     Q_INVOKABLE QString spvDebug() const;
@@ -62,6 +86,7 @@ private:
     bool m_locked = true;
     QString m_receiveAddress;
     QString m_statusMessage;
+    QObject *m_txProxy = nullptr;
 };
 
 class QmlClientBridge : public QObject

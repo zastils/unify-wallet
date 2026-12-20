@@ -689,3 +689,9 @@ bool ReceiveAddressFilterProxy::filterAcceptsRow(int sourceRow, const QModelInde
     QString type = index.data(AddressTableModel::TypeRole).toString();
     return type == AddressTableModel::Receive;
 }
+
+void QmlWalletBridge::setTxProxy(QObject *p) { m_txProxy = p; }
+void QmlWalletBridge::nextTxPage() { if (m_txProxy) { static_cast<TxLimitProxy*>(m_txProxy)->nextPage(); emit changed(); } }
+void QmlWalletBridge::prevTxPage() { if (m_txProxy) { static_cast<TxLimitProxy*>(m_txProxy)->prevPage(); emit changed(); } }
+int QmlWalletBridge::txPage() const { return m_txProxy ? static_cast<TxLimitProxy*>(m_txProxy)->page() : 0; }
+int QmlWalletBridge::txTotal() const { return m_txProxy ? static_cast<TxLimitProxy*>(m_txProxy)->totalRows() : 0; }
