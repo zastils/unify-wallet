@@ -359,6 +359,32 @@ ApplicationWindow {
                 // Overview
                 ColumnLayout {
                     spacing: compact ? 12 : 20
+                    Rectangle {
+                        visible: client.spvMode && !client.fullySynced && (client.syncedBlocks < 10000)
+                        Layout.fillWidth: true
+                        radius: 12
+                        color: "#162433"
+                        border.color: "#2a5f7a"
+                        implicitHeight: bootCol.implicitHeight + 24
+                        ColumnLayout {
+                            id: bootCol
+                            anchors.fill: parent
+                            anchors.margins: 12
+                            spacing: 8
+                            Text { text: "Fast start: import SPV bootstrap"; color: "#d7effb"; font.pixelSize: 14; font.bold: true }
+                            Text { text: "Put unify-spv-bootstrap.tar.gz (or spvheaders.dat) in Download, then import. The app will close and apply on reopen."; color: muted; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                            Button {
+                                Layout.alignment: Qt.AlignLeft
+                                text: "Import SPV bootstrap"
+                                padding: 10
+                                background: Rectangle { radius: 8; color: parent.down ? "#1796bf" : "#1fb6e6" }
+                                contentItem: Text { text: parent.text; color: "#06131a"; font.bold: true; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                onClicked: { var msg = wallet.importBootstrap(); bootStatus.text = msg; if (msg.indexOf("Imported bootstrap") === 0) bootQuit.start(); }
+                            }
+                            Text { id: bootStatus; text: ""; color: muted; font.pixelSize: 12; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                        }
+                        Timer { id: bootQuit; interval: 1500; repeat: false; onTriggered: Qt.quit() }
+                    }
                     GridLayout {
                         Layout.fillWidth: true
                         columns: compact ? 1 : 3
