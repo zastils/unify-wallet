@@ -717,7 +717,7 @@ ApplicationWindow {
                             Text { text: "Connections"; color: muted; font.pixelSize: 14 }
                             Text { text: String(client.connections || 0); color: textColor; font.pixelSize: 14; font.bold: true }
                             Text { text: "Blocks"; color: muted; font.pixelSize: 14 }
-                            Text { id: blocksText; text: String(client.blocks || 0) + (wallet.spvMode ? "  (" + (wallet.spvSaveStatus || "not saved") + ")" : ""); color: textColor; font.pixelSize: 14; font.bold: true }
+                            Text { id: blocksText; text: String(client.blocks || 0); color: textColor; font.pixelSize: 14; font.bold: true }
                             Text { text: "Version"; color: muted; font.pixelSize: 14 }
                             Text { text: client.version || ""; color: textColor; font.pixelSize: 14; font.bold: true }
                             Text { text: "Staking"; color: muted; font.pixelSize: 14 }
