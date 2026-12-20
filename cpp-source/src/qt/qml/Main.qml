@@ -27,7 +27,7 @@ ApplicationWindow {
     palette.light: "#5fd4ff"
 
     property int currentPage: 1
-    property bool compact: width < 760
+    property bool compact: width < 760 || height < 560
     property bool showDebug: false
     property color bg: "#0b1118"
     property color panel: "#121b26"
@@ -195,15 +195,15 @@ ApplicationWindow {
             Rectangle {
                 visible: compact
                 Layout.fillWidth: true
-                Layout.preferredHeight: 64
+                Layout.preferredHeight: 52
                 color: "#0e1722"
                 border.color: line
                 Flickable {
                     anchors.fill: parent
-                    anchors.leftMargin: 8
-                    anchors.rightMargin: 8
-                    anchors.topMargin: 8
-                    anchors.bottomMargin: 8
+                    anchors.leftMargin: 6
+                    anchors.rightMargin: 6
+                    anchors.topMargin: 6
+                    anchors.bottomMargin: 6
                     contentWidth: navRow.implicitWidth
                     contentHeight: height
                     clip: true
@@ -211,7 +211,7 @@ ApplicationWindow {
                     boundsBehavior: Flickable.StopAtBounds
                     Row {
                         id: navRow
-                        spacing: 10
+                        spacing: 6
                         height: parent.height
                         Repeater {
                             model: [
@@ -224,7 +224,7 @@ ApplicationWindow {
                             ]
                             delegate: Rectangle {
                                 height: parent.height
-                                width: Math.max(110, navText.implicitWidth + 28)
+                                width: Math.max(92, navText.implicitWidth + 18)
                                 radius: 10
                                 color: currentPage === modelData.idx ? "#13283a" : "transparent"
                                 border.color: currentPage === modelData.idx ? "#1f5670" : "transparent"
