@@ -14,6 +14,9 @@
 #include <QTranslator>
 #include <QLibraryInfo>
 #include <QThread>
+#ifdef Q_OS_ANDROID
+#include <QtCore/qnativeinterface.h>
+#endif
 
 #include "guiutil.h"
 #include "clientmodel.h"
@@ -225,8 +228,10 @@ int main(int argc, char *argv[])
                 }, Qt::QueuedConnection);
                 engine.load(url);
 #ifdef Q_OS_ANDROID
-                if (auto *androidApp = qGuiApp->nativeInterface<QNativeInterface::QAndroidApplication>())
-                    androidApp->hideSplashScreen(250);
+                QTimer::singleShot(100, []() {
+                    if (auto *androidApp = qGuiApp->nativeInterface<QNativeInterface::QAndroidApplication>())
+                        androidApp->hideSplashScreen(250);
+                });
 #endif
 
                 if (splashref) {
