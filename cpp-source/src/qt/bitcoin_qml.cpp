@@ -224,6 +224,10 @@ int main(int argc, char *argv[])
                     if (!obj && url == objUrl) QCoreApplication::exit(-1);
                 }, Qt::QueuedConnection);
                 engine.load(url);
+#ifdef Q_OS_ANDROID
+                if (auto *androidApp = qGuiApp->nativeInterface<QNativeInterface::QAndroidApplication>())
+                    androidApp->hideSplashScreen(250);
+#endif
 
                 if (splashref) {
                     splash.finish(nullptr);
