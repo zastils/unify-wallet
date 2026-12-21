@@ -958,13 +958,12 @@ ApplicationWindow {
         }
         Timer { id: hideTimer; interval: 400; running: false; repeat: false; onTriggered: loadingOverlay.visible = false }
         Timer {
-            interval: 1000; running: loadingOverlay.visible; repeat: true
+            interval: 800; running: loadingOverlay.visible; repeat: true
             onTriggered: {
                 var s = (wallet && wallet.spvLoadStatus) ? wallet.spvLoadStatus : "";
                 if (s.indexOf("loaded") === 0 || s === "no file") loadingOverlay.done();
             }
         }
-        Timer { interval: 90000; running: true; repeat: false; onTriggered: loadingOverlay.done() } // safety fallback
         MouseArea { anchors.fill: parent; onClicked: loadingOverlay.done() }
     }
 

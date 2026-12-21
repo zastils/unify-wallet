@@ -383,9 +383,9 @@ void SaveSPVHeaders() { SaveSPVHeaders(false); }
 
 bool LoadSPVHeaders()
 {
-    if (!fSPV) return false;
+    if (!fSPV) { strSPVLoadStatus = "no file"; return false; }
     boost::filesystem::path path = SPVHeadersPath();
-    if (!boost::filesystem::exists(path)) return false;
+    if (!boost::filesystem::exists(path)) { strSPVLoadStatus = "no file"; return false; }
     // Diagnostic: parse only, do not apply
     try {
         strSPVLoadStatus = "loading...";
