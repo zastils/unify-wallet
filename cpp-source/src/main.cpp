@@ -411,6 +411,7 @@ bool LoadSPVHeaders()
         int nSavedHeight = LoadSPVStateHeight();
         if (nSavedHeight <= 0) nSavedHeight = (int)v.size();
         // don't fake tip before apply; let UI see real progress
+        { char sbuf[64]; snprintf(sbuf,sizeof(sbuf),"loading %d", nSavedHeight); strSPVLoadStatus=sbuf; }
         {
             unsigned int nApplied = 0;
             // Fast ordered apply + limited fallback passes; release cs_main periodically to avoid UI freeze

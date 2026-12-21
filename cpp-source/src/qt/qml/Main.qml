@@ -945,16 +945,54 @@ ApplicationWindow {
         Column {
             anchors.centerIn: parent
             spacing: 14
+            width: Math.min(parent.width - 60, 320)
             Image { source: "../bitcoin.png"; width: 72; height: 72; fillMode: Image.PreserveAspectFit; anchors.horizontalCenter: parent.horizontalCenter; smooth: true }
             Text { text: "Unify Wallet"; color: "#8fd3ee"; font.pixelSize: 24; font.bold: true; anchors.horizontalCenter: parent.horizontalCenter }
             Text { text: "SPV Lite"; color: "#f2c18a"; font.pixelSize: 12; anchors.horizontalCenter: parent.horizontalCenter }
-            Text { text: {
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                color: "#93a7bf"; font.pixelSize: 14
+                text: {
                     var s = (wallet && wallet.spvLoadStatus) ? wallet.spvLoadStatus : "";
                     if (s.indexOf("loading") === 0) return "Loading blockchain...";
                     if (s.indexOf("loaded") === 0) return "Starting...";
                     return "Loading wallet...";
                 }
-                color: "#93a7bf"; font.pixelSize: 14; anchors.horizontalCenter: parent.horizontalCenter }
+            }
+            Rectangle {
+                visible: {
+                    var s = (wallet && wallet.spvLoadStatus) ? wallet.spvLoadStatus : "";
+                    return s.indexOf("loading") === 0;
+                }
+                width: parent.width; height: 8; radius: 4; color: "#16212c"
+                anchors.horizontalCenter: parent.horizontalCenter
+                Rectangle {
+                    height: parent.height; radius: 4; color: "#1fb6e6"
+                    width: {
+                        var s = (wallet && wallet.spvLoadStatus) ? wallet.spvLoadStatus : "";
+                        var target = 0;
+                        if (s.indexOf("loading") === 0) { var parts = s.split(" "); if (parts.length > 1) target = parseInt(parts[1]) || 0; }
+                        var cur = client.blocks || 0;
+                        if (target <= 0) return 0;
+                        return parent.width * Math.min(1, cur / target);
+                    }
+                }
+            }
+            Text {
+                visible: {
+                    var s = (wallet && wallet.spvLoadStatus) ? wallet.spvLoadStatus : "";
+                    return s.indexOf("loading") === 0;
+                }
+                anchors.horizontalCenter: parent.horizontalCenter
+                color: "#66788c"; font.pixelSize: 12
+                text: {
+                    var s = (wallet && wallet.spvLoadStatus) ? wallet.spvLoadStatus : "";
+                    var target = 0;
+                    if (s.indexOf("loading") === 0) { var parts = s.split(" "); if (parts.length > 1) target = parseInt(parts[1]) || 0; }
+                    var cur = client.blocks || 0;
+                    return cur + (target > 0 ? " / " + target + " blocks" : " blocks");
+                }
+            }
         }
         Timer { id: hideTimer; interval: 400; running: false; repeat: false; onTriggered: loadingOverlay.visible = false }
         Timer {
