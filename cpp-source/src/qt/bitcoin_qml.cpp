@@ -226,16 +226,22 @@ int main(int argc, char *argv[])
                                  &app, [url](QObject *obj, const QUrl &objUrl) {
                     if (!obj && url == objUrl) QCoreApplication::exit(-1);
                 }, Qt::QueuedConnection);
-                engine.load(url);
 #ifdef Q_OS_ANDROID
                 auto hideSplash = []() {
-                    if (auto *androidApp = qGuiApp->nativeInterface<QNativeInterface::QAndroidApplication>())
-                        androidApp->hideSplashScreen();
+                    QNativeInterface::QAndroidApplication::hideSplashScreen();
                 };
+                hideSplash();
+                QTimer::singleShot(0, hideSplash);
+                QTimer::singleShot(100, hideSplash);
+                QTimer::singleShot(500, hideSplash);
+                QTimer::singleShot(2000, hideSplash);
+#endif
+                engine.load(url);
+#ifdef Q_OS_ANDROID
                 hideSplash();
                 QTimer::singleShot(100, hideSplash);
                 QTimer::singleShot(500, hideSplash);
-                QTimer::singleShot(1500, hideSplash);
+                QTimer::singleShot(2000, hideSplash);
 #endif
 
                 if (splashref) {
