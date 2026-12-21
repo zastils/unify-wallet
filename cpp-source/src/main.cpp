@@ -418,9 +418,9 @@ bool LoadSPVHeaders()
             for (int pass = 0; pass < 5; pass++)
             {
                 bool progress = false;
-                for (size_t b = 0; b < v.size(); b += 10000)
+                for (size_t b = 0; b < v.size(); b += 2000)
                 {
-                    size_t bend = std::min(b + (size_t)10000, v.size());
+                    size_t bend = std::min(b + (size_t)2000, v.size());
                     {
                         LOCK(cs_main);
                         for (size_t i = b; i < bend; i++)
@@ -471,7 +471,7 @@ bool LoadSPVHeaders()
                             progress = true;
                         }
                     }
-                    if ((b % 50000) == 0) MilliSleep(1);
+                    if ((b % 10000) == 0) MilliSleep(1);
                 }
                 if (!progress) break;
             }

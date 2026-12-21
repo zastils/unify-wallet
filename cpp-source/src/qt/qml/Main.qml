@@ -937,18 +937,21 @@ ApplicationWindow {
         id: loadingOverlay
         anchors.fill: parent
         color: "#0b1118"
-        visible: false
+        visible: true
+        opacity: 1.0
         z: 999
+        Behavior on opacity { NumberAnimation { duration: 350 } }
         Column {
             anchors.centerIn: parent
             spacing: 14
             Image { source: "../bitcoin.png"; width: 72; height: 72; fillMode: Image.PreserveAspectFit; anchors.horizontalCenter: parent.horizontalCenter; smooth: true }
             Text { text: "Unify Wallet"; color: "#8fd3ee"; font.pixelSize: 24; font.bold: true; anchors.horizontalCenter: parent.horizontalCenter }
             Text { text: "SPV Lite"; color: "#f2c18a"; font.pixelSize: 12; anchors.horizontalCenter: parent.horizontalCenter }
-            Text { text: "Loading wallet data..."; color: "#93a7bf"; font.pixelSize: 14; anchors.horizontalCenter: parent.horizontalCenter }
+            Text { text: client.blocks > 0 ? "Syncing... block " + client.blocks : "Loading wallet..."; color: "#93a7bf"; font.pixelSize: 14; anchors.horizontalCenter: parent.horizontalCenter }
         }
-        Timer { interval: 1500; running: true; repeat: false; onTriggered: loadingOverlay.visible = false }
-        MouseArea { anchors.fill: parent; onClicked: loadingOverlay.visible = false }
+        Timer { interval: 2500; running: true; repeat: false; onTriggered: loadingOverlay.opacity = 0.0 }
+        Timer { interval: 2900; running: true; repeat: false; onTriggered: loadingOverlay.visible = false }
+        MouseArea { anchors.fill: parent; onClicked: { loadingOverlay.opacity = 0.0; loadingOverlay.visible = false } }
     }
 
     Dialog {
