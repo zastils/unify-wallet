@@ -228,13 +228,16 @@ int main(int argc, char *argv[])
                 }, Qt::QueuedConnection);
 #ifdef Q_OS_ANDROID
                 auto hideSplash = []() {
-                    QNativeInterface::QAndroidApplication::hideSplashScreen();
+                    QNativeInterface::QAndroidApplication::runOnAndroidMainThread([]() {
+                        QNativeInterface::QAndroidApplication::hideSplashScreen();
+                    });
                 };
                 hideSplash();
                 QTimer::singleShot(0, hideSplash);
                 QTimer::singleShot(100, hideSplash);
                 QTimer::singleShot(500, hideSplash);
                 QTimer::singleShot(2000, hideSplash);
+                QTimer::singleShot(5000, hideSplash);
 #endif
                 engine.load(url);
 #ifdef Q_OS_ANDROID
@@ -242,6 +245,7 @@ int main(int argc, char *argv[])
                 QTimer::singleShot(100, hideSplash);
                 QTimer::singleShot(500, hideSplash);
                 QTimer::singleShot(2000, hideSplash);
+                QTimer::singleShot(5000, hideSplash);
 #endif
 
                 if (splashref) {
