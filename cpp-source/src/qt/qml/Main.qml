@@ -950,8 +950,8 @@ ApplicationWindow {
             Text { text: "SPV Lite"; color: "#f2c18a"; font.pixelSize: 12; anchors.horizontalCenter: parent.horizontalCenter }
             Text { text: {
                     var s = (wallet && wallet.spvLoadStatus) ? wallet.spvLoadStatus : "";
-                    if (s.indexOf("loading") === 0) return "Loading headers... " + (client.blocks > 0 ? ("block " + client.blocks) : "");
-                    if (client.blocks > 0) return "Syncing... block " + client.blocks;
+                    if (s.indexOf("loading") === 0) return "Loading blockchain...";
+                    if (s.indexOf("loaded") === 0) return "Starting...";
                     return "Loading wallet...";
                 }
                 color: "#93a7bf"; font.pixelSize: 14; anchors.horizontalCenter: parent.horizontalCenter }
@@ -964,7 +964,7 @@ ApplicationWindow {
                 if (s.indexOf("loaded") === 0 || s === "no file") loadingOverlay.done();
             }
         }
-        Timer { interval: 15000; running: true; repeat: false; onTriggered: loadingOverlay.done() } // fallback
+        Timer { interval: 90000; running: true; repeat: false; onTriggered: loadingOverlay.done() } // safety fallback
         MouseArea { anchors.fill: parent; onClicked: loadingOverlay.done() }
     }
 
