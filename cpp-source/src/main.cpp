@@ -410,7 +410,7 @@ bool LoadSPVHeaders()
         fSPVHeadersLoaded = true;
         int nSavedHeight = LoadSPVStateHeight();
         if (nSavedHeight <= 0) nSavedHeight = (int)v.size();
-        if (nBestHeight < nSavedHeight) nBestHeight = nSavedHeight; // UI/progress hint while index rebuilds
+        // don't fake tip before apply; let UI see real progress
         {
             unsigned int nApplied = 0;
             // Fast ordered apply + limited fallback passes; release cs_main periodically to avoid UI freeze
