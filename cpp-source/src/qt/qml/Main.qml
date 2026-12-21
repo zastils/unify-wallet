@@ -996,10 +996,16 @@ ApplicationWindow {
         }
         Timer { id: hideTimer; interval: 400; running: false; repeat: false; onTriggered: loadingOverlay.visible = false }
         Timer {
-            interval: 800; running: loadingOverlay.visible; repeat: true
+            interval: 500; running: loadingOverlay.visible; repeat: true
             onTriggered: {
                 var s = (wallet && wallet.spvLoadStatus) ? wallet.spvLoadStatus : "";
-                if (s.indexOf("loaded") === 0 || s === "no file") loadingOverlay.done();
+                if (s.indexOf("loaded") === 0 || s === "no file") { loadingOverlay.done(); return; }
+                if (s.indexOf("loading") === 0) {
+                    var parts = s.split(" ");
+                    var target = (parts.length > 1) ? (parseInt(parts[1]) || 0) : 0;
+                    var cur = client.blocks || 0;
+                    if (target > 0 && cur >= target) loadingOverlay.done();
+                }
             }
         }
         MouseArea { anchors.fill: parent; onClicked: loadingOverlay.done() }
