@@ -9,6 +9,7 @@
 #include "optionsmodel.h"
 #include "bitcoinunits.h"
 #include "guiutil.h"
+extern std::string strSPVLoadStatus;
 #include "base58.h"
 #include "init.h" // pwalletMain
 #include "wallet.h"
@@ -187,6 +188,11 @@ void QmlWalletBridge::lock()
     walletModel->setWalletLocked(true);
     setStatus("Wallet locked.");
     refresh();
+}
+
+QString QmlWalletBridge::spvLoadStatus() const
+{
+    return QString::fromStdString(strSPVLoadStatus);
 }
 
 QString QmlWalletBridge::copyReceiveAddress()

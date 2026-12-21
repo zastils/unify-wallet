@@ -941,17 +941,31 @@ ApplicationWindow {
         opacity: 1.0
         z: 999
         Behavior on opacity { NumberAnimation { duration: 350 } }
+        function done() { loadingOverlay.opacity = 0.0; hideTimer.restart() }
         Column {
             anchors.centerIn: parent
             spacing: 14
             Image { source: "../bitcoin.png"; width: 72; height: 72; fillMode: Image.PreserveAspectFit; anchors.horizontalCenter: parent.horizontalCenter; smooth: true }
             Text { text: "Unify Wallet"; color: "#8fd3ee"; font.pixelSize: 24; font.bold: true; anchors.horizontalCenter: parent.horizontalCenter }
             Text { text: "SPV Lite"; color: "#f2c18a"; font.pixelSize: 12; anchors.horizontalCenter: parent.horizontalCenter }
-            Text { text: client.blocks > 0 ? "Syncing... block " + client.blocks : "Loading wallet..."; color: "#93a7bf"; font.pixelSize: 14; anchors.horizontalCenter: parent.horizontalCenter }
+            Text { text: {
+                    var s = (wallet && wallet.spvLoadStatus) ? wallet.spvLoadStatus : "";
+                    if (s.indexOf("loading") === 0) return "Loading headers... " + (client.blocks > 0 ? ("block " + client.blocks) : "");
+                    if (client.blocks > 0) return "Syncing... block " + client.blocks;
+                    return "Loading wallet...";
+                }
+                color: "#93a7bf"; font.pixelSize: 14; anchors.horizontalCenter: parent.horizontalCenter }
         }
-        Timer { interval: 2500; running: true; repeat: false; onTriggered: loadingOverlay.opacity = 0.0 }
-        Timer { interval: 2900; running: true; repeat: false; onTriggered: loadingOverlay.visible = false }
-        MouseArea { anchors.fill: parent; onClicked: { loadingOverlay.opacity = 0.0; loadingOverlay.visible = false } }
+        Timer { id: hideTimer; interval: 400; running: false; repeat: false; onTriggered: loadingOverlay.visible = false }
+        Timer {
+            interval: 1000; running: loadingOverlay.visible; repeat: true
+            onTriggered: {
+                var s = (wallet && wallet.spvLoadStatus) ? wallet.spvLoadStatus : "";
+                if (s.indexOf("loaded") === 0 || s === "no file") loadingOverlay.done();
+            }
+        }
+        Timer { interval: 15000; running: true; repeat: false; onTriggered: loadingOverlay.done() } // fallback
+        MouseArea { anchors.fill: parent; onClicked: loadingOverlay.done() }
     }
 
     Dialog {

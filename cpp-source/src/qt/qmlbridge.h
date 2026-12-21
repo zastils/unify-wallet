@@ -46,6 +46,7 @@ class QmlWalletBridge : public QObject
     Q_PROPERTY(bool staking READ staking NOTIFY changed)
     Q_PROPERTY(bool locked READ locked NOTIFY changed)
     Q_PROPERTY(QString receiveAddress READ receiveAddress NOTIFY changed)
+    Q_PROPERTY(QString spvLoadStatus READ spvLoadStatus NOTIFY changed)
     Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
 public:
     explicit QmlWalletBridge(QObject *parent = nullptr) : QObject(parent) {}
@@ -56,6 +57,7 @@ public:
     bool staking() const { return m_staking; }
     bool locked() const { return m_locked; }
     QString receiveAddress() const { return m_receiveAddress; }
+    QString spvLoadStatus() const;
     QString statusMessage() const { return m_statusMessage; }
 
     Q_INVOKABLE QString newAddress(const QString &label);
