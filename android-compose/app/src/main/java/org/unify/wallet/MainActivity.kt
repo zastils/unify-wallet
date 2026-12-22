@@ -1007,7 +1007,13 @@ fun NetworkScreen(blocks: String, connections: String, sync: String, load: Strin
             InfoRow("Version", "1.3.0.5-spv")
             InfoRow("Wallet", "Unify SPV Lite")
             InfoRow("Network", "Mainnet")
-            InfoRow("Support", "github.com/zastils/unify-wallet")
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Support", color = Muted, fontSize = 13.sp)
+                Text("GitHub", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.clickable {
+                        try { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/zastils/unify-wallet"))) } catch (_: Throwable) {}
+                    })
+            }
         }
 
         if (msg.isNotEmpty()) {
