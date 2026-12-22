@@ -827,6 +827,7 @@ fun NetworkScreen(blocks: String, connections: String, sync: String, load: Strin
     var showEncrypt by remember { mutableStateOf(false) }
     var showUnlock by remember { mutableStateOf(false) }
     var showChange by remember { mutableStateOf(false) }
+    var showBackupReminder by remember { mutableStateOf(false) }
     var pass1 by remember { mutableStateOf("") }
     var pass2 by remember { mutableStateOf("") }
     var pass3 by remember { mutableStateOf("") }
@@ -884,7 +885,11 @@ fun NetworkScreen(blocks: String, connections: String, sync: String, load: Strin
                     msg = "Encrypting wallet..."
                     Thread {
                         val r = try { activity.nativeEncryptWallet(p) } catch (e: Throwable) { "ERROR:${e.message}" }
-                        activity.runOnUiThread { msg = r; refreshSec() }
+                        activity.runOnUiThread {
+                            msg = r
+                            refreshSec()
+                            if (r.startsWith("OK")) showBackupReminder = true
+                        }
                     }.start()
                 }
             }) { Text("Encrypt") } },
@@ -919,6 +924,22 @@ fun NetworkScreen(blocks: String, connections: String, sync: String, load: Strin
             dismissButton = { TextButton(onClick = { showChange=false; pass1=""; pass2=""; pass3="" }) { Text("Cancel") } })
     }
 
+    if (showBackupReminder) {
+        AlertDialog(
+            onDismissRequest = { showBackupReminder = false },
+            title = { Text("Back up your wallet") },
+            text = { Text("Your wallet was encrypted. Make a backup now and store it safely. You will need your password to use it.", color = Muted, fontSize = 13.sp) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showBackupReminder = false
+                    val name = "unify-wallet-backup-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()) + ".dat"
+                    saveWalletBackup.launch(name)
+                }) { Text("Back up now", color = Accent) }
+            },
+            dismissButton = { TextButton(onClick = { showBackupReminder = false }) { Text("Later", color = Muted) } }
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text("Settings", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(14.dp))
@@ -928,6 +949,7 @@ fun NetworkScreen(blocks: String, connections: String, sync: String, load: Strin
                 InfoRow("Blocks", blocks)
                 InfoRow("Connections", connections)
                 InfoRow("Status", sync.ifEmpty { "..." })
+                InfoRow("Node", "62.83.182.165")
             }
         }
 
@@ -985,6 +1007,7 @@ fun NetworkScreen(blocks: String, connections: String, sync: String, load: Strin
             InfoRow("Version", "1.3.0.5-spv")
             InfoRow("Wallet", "Unify SPV Lite")
             InfoRow("Network", "Mainnet")
+            InfoRow("Support", "github.com/zastils/unify-wallet")
         }
 
         if (msg.isNotEmpty()) {
