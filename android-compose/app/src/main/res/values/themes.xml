@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Unify" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/unify_bg</item>
+        <item name="android:statusBarColor">@color/unify_bg</item>
+        <item name="android:navigationBarColor">@color/unify_bg</item>
+    </style>
+</resources>

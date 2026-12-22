@@ -287,7 +287,7 @@ bool CWallet::EncryptWallet(const SecureString& strWalletPassphrase)
         {
             if (fFileBacked)
                 pwalletdbEncryption->TxnAbort();
-            exit(1); //We now probably have half of our keys encrypted in memory, and half not...die and let the user reload their unencrypted wallet.
+            return false; // avoid exit() on mobile
         }
 
         // Encryption was introduced in version 0.4.0
@@ -295,8 +295,11 @@ bool CWallet::EncryptWallet(const SecureString& strWalletPassphrase)
 
         if (fFileBacked)
         {
-            if (!pwalletdbEncryption->TxnCommit())
-                exit(1); //We now have keys encrypted in memory, but no on disk...die to avoid confusion and let the user reload their unencrypted wallet.
+            if (!pwalletdbEncryption->TxnCommit()) {
+                delete pwalletdbEncryption;
+                pwalletdbEncryption = NULL;
+                return false;
+            }
 
             delete pwalletdbEncryption;
             pwalletdbEncryption = NULL;
@@ -309,7 +312,13 @@ bool CWallet::EncryptWallet(const SecureString& strWalletPassphrase)
 
         // Need to completely rewrite the wallet file; if we don't, bdb might keep
         // bits of the unencrypted private key in slack space in the database file.
+#ifndef ANDROID
         CDB::Rewrite(strWalletFile);
+#else
+        // Skip Rewrite on Android: it can leave .rewrite behind and corrupt wallet on interruption.
+        // Encrypted keys are committed; slack-space cleanup is a lower-risk follow-up.
+        printf("EncryptWallet: skipping CDB::Rewrite on Android\n");
+#endif
 
     }
     NotifyStatusChanged(this);

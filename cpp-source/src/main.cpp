@@ -388,7 +388,7 @@ bool LoadSPVHeaders()
     if (!boost::filesystem::exists(path)) { strSPVLoadStatus = "no file"; return false; }
     // Diagnostic: parse only, do not apply
     try {
-        strSPVLoadStatus = "loading...";
+        strSPVLoadStatus = "parsing headers...";
         FILE* f = fopen(path.string().c_str(), "rb");
         if (!f) { strSPVLoadStatus = "no file"; return false; }
         std::string magic;
@@ -1660,7 +1660,10 @@ void CTxMemPool::queryHashes(std::vector<uint256>& vtxid)
 
 int CMerkleTx::GetHeightInMainChain(CBlockIndex* &pindexRet) const
 {
-return GetDepthInMainChain(pindexRet) + pindexBest->nHeight - 1;
+    int nDepth = GetDepthInMainChain(pindexRet);
+    if (nDepth <= 0 || !pindexBest)
+        return 0;
+    return nDepth + pindexBest->nHeight - 1;
 }
 
 int CMerkleTx::GetDepthInMainChainINTERNAL(CBlockIndex* &pindexRet) const
@@ -1694,6 +1697,7 @@ int CMerkleTx::GetDepthInMainChainINTERNAL(CBlockIndex* &pindexRet) const
     }
 
     pindexRet = pindex;
+    if (!pindexBest) return 0;
     return pindexBest->nHeight - pindex->nHeight + 1;
 }
 
