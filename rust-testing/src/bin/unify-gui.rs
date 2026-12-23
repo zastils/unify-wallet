@@ -18,9 +18,9 @@ use unify_rust_testing::rpc::{fetch_status, NodeStatus};
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tab {
     Overview,
-    Blocks,
-    Addresses,
-    About,
+    Receive,
+    Network,
+    Settings,
 }
 
 struct UnifyGui {
@@ -114,59 +114,42 @@ fn kv(ui: &mut egui::Ui, key: &str, value: &str) {
 
 impl UnifyGui {
     fn overview(&mut self, ui: &mut egui::Ui) {
-        ui.heading(egui::RichText::new("Overview").size(26.0).strong());
-        ui.label(
-            egui::RichText::new("UNIFY Rust wallet (WIP) — own genesis chain, premine keys loaded locally.")
-                .color(MUTED),
-        );
-        ui.add_space(16.0);
+        ui.horizontal(|ui| {
+            ui.heading(egui::RichText::new("UNIFY").size(30.0).strong().color(ACCENT));
+            ui.add_space(8.0);
+            ui.label(egui::RichText::new("Wallet").size(20.0).color(MUTED));
+        });
+        ui.add_space(10.0);
 
-        let premine_total: u64 = self.wallet.keys.iter().map(|k| unify_rust_testing::own_genesis::premine_for_address(&k.address)).sum();
-        let bal = format!("{:.2} UNIFY", premine_total as f64 / 100_000_000.0);
-        ui.columns(4, |cols| {
-            let vals = [
-                ("Balance", bal.clone()),
-                ("Stake", "0.00 UNIFY".to_string()),
-                ("Unconfirmed", "0.00 UNIFY".to_string()),
-                ("Total", bal.clone()),
-            ];
-            for (i, (label, value)) in vals.iter().enumerate() {
+        let bal = if self.node_status.ok { format!("{:.2} UNIFY", self.node_status.balance) } else { "—".to_string() };
+        let unconfirmed = if self.node_status.ok { format!("{:.2} UNIFY", self.node_status.unconfirmed) } else { "—".to_string() };
+        let stake = if self.node_status.ok { format!("{:.2} UNIFY", self.node_status.stake) } else { "—".to_string() };
+        let total_val = if self.node_status.ok { self.node_status.balance + self.node_status.unconfirmed + self.node_status.stake } else { 0.0 };
+        let total = if self.node_status.ok { format!("{:.2} UNIFY", total_val) } else { "—".to_string() };
+
+        card(ui, "Balance", |ui| {
+            ui.label(egui::RichText::new(bal).size(34.0).strong());
+        });
+
+        ui.columns(3, |cols| {
+            for (i, (label, value)) in [("Unconfirmed", unconfirmed), ("Stake", stake), ("Total", total)].iter().enumerate() {
                 card(&mut cols[i], label, |ui| {
                     ui.label(egui::RichText::new(value.clone()).size(20.0).strong());
                 });
             }
         });
 
-        card(ui, "Network (RPC)", |ui| {
-            ui.horizontal(|ui| {
-                ui.label("Host"); ui.add(egui::TextEdit::singleline(&mut self.rpc_host).desired_width(120.0));
-                ui.label("Port"); ui.add(egui::TextEdit::singleline(&mut self.rpc_port).desired_width(70.0));
-                ui.label("User"); ui.add(egui::TextEdit::singleline(&mut self.rpc_user).desired_width(90.0));
-                ui.label("Pass"); ui.add(egui::TextEdit::singleline(&mut self.rpc_pass).password(true).desired_width(90.0));
-                if ui.button("Refresh").clicked() { self.refresh_node_status(); }
-            });
-            ui.add_space(6.0);
-            if self.node_status.ok {
-                kv(ui, "Status", "Connected to node RPC");
-                kv(ui, "Connections", &self.node_status.connections.to_string());
-                kv(ui, "Blocks", &self.node_status.blocks.to_string());
-            } else {
-                kv(ui, "Status", "RPC not connected");
-                kv(ui, "Connections", "0");
-                kv(ui, "Blocks", "0");
-                if !self.node_status.error.is_empty() {
-                    ui.label(egui::RichText::new(&format!("RPC error: {}", self.node_status.error)).color(MUTED).small());
-                }
-            }
-            let gh = genesis_hash().to_string();
-            kv(
-                ui,
-                "Genesis hash",
-                &format!("{}...{}", &gh[..16], &gh[gh.len() - 8..]),
-            );
+        card(ui, "Network", |ui| {
+            let status = if self.node_status.ok { "Connected" } else { "Not connected" };
+            kv(ui, "Status", status);
+            kv(ui, "Blocks", &if self.node_status.ok { self.node_status.blocks.to_string() } else { "—".to_string() });
+            kv(ui, "Connections", &if self.node_status.ok { self.node_status.connections.to_string() } else { "—".to_string() });
+            if ui.button("Refresh").clicked() { self.refresh_node_status(); }
         });
 
-        card(ui, "Premine Wallet (local)", |ui| {
+
+
+        card(ui, "Wallet", |ui| {
             ui.horizontal(|ui| {
                 kv(ui, "Wallet file", &self.wallet_path);
                 if ui.button("Reload").clicked() {
@@ -187,7 +170,7 @@ impl UnifyGui {
                 }
                 ui.add_space(6.0);
                 kv(ui, "Total premine (loaded keys)", &format!("{} UNIFY", total as f64 / 100_000_000.0));
-                ui.label(egui::RichText::new("Balances shown from the new UNIFY genesis premine outputs (local). Chain sync/spend not implemented yet.").color(MUTED).small());
+                ui.label(egui::RichText::new("Genesis premine keys loaded locally.").color(MUTED).small());
             }
 
             ui.add_space(10.0);
@@ -237,7 +220,33 @@ impl UnifyGui {
         });
     }
 
-    fn blocks(&mut self, ui: &mut egui::Ui) {
+    fn network(&mut self, ui: &mut egui::Ui) {
+        ui.heading(egui::RichText::new("Network").size(28.0).strong());
+        ui.label(egui::RichText::new("Node connection and chain status").color(MUTED));
+        ui.add_space(16.0);
+        card(ui, "Node RPC", |ui| {
+            ui.horizontal(|ui| {
+                ui.label("Host"); ui.add(egui::TextEdit::singleline(&mut self.rpc_host).desired_width(120.0));
+                ui.label("Port"); ui.add(egui::TextEdit::singleline(&mut self.rpc_port).desired_width(70.0));
+                ui.label("User"); ui.add(egui::TextEdit::singleline(&mut self.rpc_user).desired_width(90.0));
+                ui.label("Pass"); ui.add(egui::TextEdit::singleline(&mut self.rpc_pass).password(true).desired_width(90.0));
+                if ui.button("Refresh").clicked() { self.refresh_node_status(); }
+            });
+            ui.add_space(6.0);
+            if self.node_status.ok {
+                kv(ui, "Status", "Connected");
+                kv(ui, "Connections", &self.node_status.connections.to_string());
+                kv(ui, "Blocks", &self.node_status.blocks.to_string());
+            } else {
+                kv(ui, "Status", "Not connected");
+                if !self.node_status.error.is_empty() {
+                    ui.label(egui::RichText::new(&format!("RPC error: {}", self.node_status.error)).color(MUTED).small());
+                }
+            }
+            let gh = genesis_hash().to_string();
+            kv(ui, "Genesis hash", &format!("{}...{}", &gh[..16], &gh[gh.len() - 8..]));
+        });
+
         ui.heading(
             egui::RichText::new("Blocks & Checkpoints")
                 .size(26.0)
@@ -265,7 +274,25 @@ impl UnifyGui {
         });
     }
 
-    fn addresses(&mut self, ui: &mut egui::Ui) {
+    fn receive(&mut self, ui: &mut egui::Ui) {
+        ui.heading(egui::RichText::new("Receive").size(28.0).strong());
+        ui.label(egui::RichText::new("Your wallet addresses").color(MUTED));
+        ui.add_space(16.0);
+        card(ui, "Imported addresses", |ui| {
+            if self.wallet.keys.is_empty() {
+                ui.label(egui::RichText::new("No keys imported.").color(MUTED));
+            } else {
+                for k in &self.wallet.keys {
+                    ui.separator();
+                    kv(ui, "Label", &k.label);
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new("Address").color(MUTED));
+                        ui.monospace(&k.address);
+                    });
+                }
+            }
+        });
+
         ui.heading(egui::RichText::new("Addresses").size(26.0).strong());
         ui.label(
             egui::RichText::new(
@@ -315,7 +342,27 @@ impl UnifyGui {
         });
     }
 
-    fn about(&mut self, ui: &mut egui::Ui) {
+    fn settings(&mut self, ui: &mut egui::Ui) {
+        ui.heading(egui::RichText::new("Settings").size(28.0).strong());
+        ui.label(egui::RichText::new("Wallet and chain details").color(MUTED));
+        ui.add_space(16.0);
+        card(ui, "Wallet", |ui| {
+            kv(ui, "Wallet file", &self.wallet_path);
+            kv(ui, "Keys loaded", &self.wallet.keys.len().to_string());
+        });
+        card(ui, "Chain", |ui| {
+            let gh = genesis_hash().to_string();
+            kv(ui, "Genesis hash", &gh);
+            kv(ui, "Premine", "2,100,000 UNIFY (2% owner + 8% rewards/giveaway)");
+            kv(ui, "Network", "UNIFY own-genesis (WIP)");
+        });
+        card(ui, "Protocol", |ui| {
+            kv(ui, "Client version (packed)", &CLIENT_VERSION.to_string());
+            kv(ui, "Protocol version", &PROTOCOL_VERSION.to_string());
+            kv(ui, "PoW protocol / PoW client", &format!("{} / {}", POW_PROTOCOL_VERSION, POW_CLIENT_VERSION));
+            kv(ui, "PoW limit (compact bits)", &format!("0x{:08x}", proof_of_work_limit_compact()));
+        });
+
         ui.heading(egui::RichText::new("About").size(26.0).strong());
         ui.add_space(12.0);
         card(ui, "Unify Rust testing port", |ui| {
@@ -405,9 +452,9 @@ impl eframe::App for UnifyGui {
                 ui.add_space(8.0);
                 for (tab, label) in [
                     (Tab::Overview, "Overview"),
-                    (Tab::Blocks, "Blocks & Checkpoints"),
-                    (Tab::Addresses, "Addresses"),
-                    (Tab::About, "About"),
+                    (Tab::Receive, "Receive"),
+                    (Tab::Network, "Network"),
+                    (Tab::Settings, "Settings"),
                 ] {
                     if ui.selectable_label(self.tab == tab, label).clicked() {
                         self.tab = tab;
@@ -423,9 +470,9 @@ impl eframe::App for UnifyGui {
 
         egui::CentralPanel::default().show(ctx, |ui| match self.tab {
             Tab::Overview => self.overview(ui),
-            Tab::Blocks => self.blocks(ui),
-            Tab::Addresses => self.addresses(ui),
-            Tab::About => self.about(ui),
+            Tab::Receive => self.receive(ui),
+            Tab::Network => self.network(ui),
+            Tab::Settings => self.settings(ui),
         });
     }
 }

@@ -7,6 +7,9 @@ pub struct NodeStatus {
     pub ok: bool,
     pub blocks: i64,
     pub connections: i64,
+    pub balance: f64,
+    pub stake: f64,
+    pub unconfirmed: f64,
     pub error: String,
 }
 
@@ -69,6 +72,11 @@ pub fn fetch_status(host: &str, port: u16, user: &str, pass: &str) -> NodeStatus
         st.connections = v.as_i64().unwrap_or(0);
     } else if let Ok(v) = rpc_call(host, port, user, pass, "getinfo") {
         st.connections = v.get("connections").and_then(|x| x.as_i64()).unwrap_or(0);
+    }
+    if let Ok(v) = rpc_call(host, port, user, pass, "getinfo") {
+        st.balance = v.get("balance").and_then(|x| x.as_f64()).unwrap_or(0.0);
+        st.stake = v.get("stake").and_then(|x| x.as_f64()).unwrap_or(0.0);
+        st.unconfirmed = v.get("unconfirmedbalance").and_then(|x| x.as_f64()).or_else(|| v.get("newmint").and_then(|x| x.as_f64())).unwrap_or(0.0);
     }
     st
 }

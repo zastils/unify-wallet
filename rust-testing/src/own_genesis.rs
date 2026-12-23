@@ -15,7 +15,7 @@ pub const PREMINE_TOTAL: u64 = PREMINE_OWNER_AMOUNT + PREMINE_REWARDS_AMOUNT;
 
 pub fn premine_for_address(address: &str) -> u64 {
     let mut total = 0u64;
-    if address == PREMINE_OWNER_ADDRESS { total += PREMINE_OWNER_AMOUNT; }
-    if address == PREMINE_REWARDS_ADDRESS { total += PREMINE_REWARDS_AMOUNT; }
+    if address.trim() == PREMINE_OWNER_ADDRESS { total += PREMINE_OWNER_AMOUNT; }
+    if address.trim() == PREMINE_REWARDS_ADDRESS { total += PREMINE_REWARDS_AMOUNT; }
     total
 }
