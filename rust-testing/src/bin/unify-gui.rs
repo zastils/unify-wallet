@@ -1,10 +1,7 @@
-//! Modern GUI for the Unify Rust *testing* port.
+//! UNIFY Rust desktop wallet GUI (egui/eframe).
 //!
-//! This is **not** the Unify wallet and cannot send/receive coins. It is a
-//! read-only dashboard over the testing library: original constants,
-//! hardened checkpoints, difficulty, and Base58 address encoding/decoding.
-//! For the runnable wallet use the original C++ Qt build in
-//! `../unify-app/output/unify-qt`.
+//! Frontend for the UNIFY node (C++ daemon) via JSON-RPC.
+//! Shows balances/transactions, sends/receives, and network/staking status.
 
 use unify_rust_testing::base58::{decode_address, encode_address, AddressKind};
 use unify_rust_testing::checkpoint::{genesis_hash, HARD_CHECKPOINTS};
@@ -50,6 +47,7 @@ struct UnifyGui {
     receive_addresses: Vec<String>,
     receive_status: String,
     staking_status: String,
+    last_refresh: std::time::Instant,
 }
 
 impl Default for UnifyGui {
@@ -81,6 +79,7 @@ impl Default for UnifyGui {
             receive_addresses: Vec::new(),
             receive_status: String::new(),
             staking_status: String::new(),
+            last_refresh: std::time::Instant::now(),
         };
         g.refresh_node_status();
         g
@@ -133,11 +132,10 @@ fn kv(ui: &mut egui::Ui, key: &str, value: &str) {
 impl UnifyGui {
     fn overview(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.heading(egui::RichText::new("UNIFY").size(30.0).strong().color(ACCENT));
-            ui.add_space(8.0);
-            ui.label(egui::RichText::new("Wallet").size(20.0).color(MUTED));
+            ui.heading(egui::RichText::new("Dashboard").size(28.0).strong());
         });
-        ui.add_space(10.0);
+        ui.label(egui::RichText::new("Your UNIFY wallet overview").color(MUTED));
+        ui.add_space(14.0);
 
         let bal = if self.node_status.ok { format!("{:.2} UNIFY", self.node_status.balance) } else { "—".to_string() };
         let unconfirmed = if self.node_status.ok { format!("{:.2} UNIFY", self.node_status.unconfirmed) } else { "—".to_string() };
@@ -145,12 +143,13 @@ impl UnifyGui {
         let total_val = if self.node_status.ok { self.node_status.balance + self.node_status.unconfirmed + self.node_status.stake } else { 0.0 };
         let total = if self.node_status.ok { format!("{:.2} UNIFY", total_val) } else { "—".to_string() };
 
-        card(ui, "Balance", |ui| {
-            ui.label(egui::RichText::new(bal).size(34.0).strong());
+        card(ui, "Available Balance", |ui| {
+            ui.label(egui::RichText::new(bal).size(34.0).strong().color(ACCENT_LIGHT));
+            ui.label(egui::RichText::new(if self.node_status.ok { "Connected to local node" } else { "Node not connected" }).color(MUTED).small());
         });
 
         ui.columns(3, |cols| {
-            for (i, (label, value)) in [("Unconfirmed", unconfirmed), ("Stake", stake), ("Total", total)].iter().enumerate() {
+            for (i, (label, value)) in [("Unconfirmed", unconfirmed), ("Staking", stake), ("Total", total)].iter().enumerate() {
                 card(&mut cols[i], label, |ui| {
                     ui.label(egui::RichText::new(value.clone()).size(20.0).strong());
                 });
@@ -162,79 +161,36 @@ impl UnifyGui {
             kv(ui, "Status", status);
             kv(ui, "Blocks", &if self.node_status.ok { self.node_status.blocks.to_string() } else { "—".to_string() });
             kv(ui, "Connections", &if self.node_status.ok { self.node_status.connections.to_string() } else { "—".to_string() });
-            if ui.button("Refresh").clicked() { self.refresh_node_status(); }
+            kv(ui, "RPC", &format!("{}:{}", self.rpc_host, self.rpc_port));
         });
 
-
-
-        card(ui, "Wallet", |ui| {
+        card(ui, "Recent activity", |ui| {
             ui.horizontal(|ui| {
-                kv(ui, "Wallet file", &self.wallet_path);
-                if ui.button("Reload").clicked() {
-                    if let Ok(w) = load_wallet(std::path::Path::new(&self.wallet_path)) { self.wallet = w; self.import_status = "Reloaded.".into(); }
-                }
-            });
-            if self.wallet.keys.is_empty() {
-                ui.label(egui::RichText::new("No keys imported.").color(MUTED));
-            } else {
-                let mut total: u64 = 0;
-                for k in &self.wallet.keys {
-                    let amount = unify_rust_testing::own_genesis::premine_for_address(&k.address);
-                    total += amount;
-                    ui.separator();
-                    kv(ui, "Label", &k.label);
-                    kv(ui, "Address", &k.address);
-                    kv(ui, "Genesis premine", &format!("{} UNIFY", amount as f64 / 100_000_000.0));
-                }
-                ui.add_space(6.0);
-                kv(ui, "Total premine (loaded keys)", &format!("{} UNIFY", total as f64 / 100_000_000.0));
-                ui.label(egui::RichText::new("Genesis premine keys loaded locally.").color(MUTED).small());
-            }
-
-            ui.add_space(10.0);
-            ui.separator();
-            ui.add_space(8.0);
-            ui.label(egui::RichText::new("Import private key (hex or WIF)").strong());
-            ui.horizontal(|ui| {
-                ui.label("Label");
-                ui.add(egui::TextEdit::singleline(&mut self.import_label).desired_width(180.0));
-            });
-            ui.horizontal(|ui| {
-                ui.label("Key");
-                ui.add(egui::TextEdit::singleline(&mut self.import_key).password(true).desired_width(420.0));
-            });
-            if ui.button("Import & Save").clicked() {
-                let label = if self.import_label.trim().is_empty() { "imported-key".to_string() } else { self.import_label.trim().to_string() };
-                match unify_rust_testing::wallet::import_key_auto(&mut self.wallet, &label, &self.import_key) {
-                    Ok(addr) => {
-                        let path = std::path::Path::new(&self.wallet_path);
-                        match unify_rust_testing::wallet::save_wallet(path, &self.wallet) {
-                            Ok(()) => { self.import_status = format!("Imported {}", addr); self.import_key.clear(); }
-                            Err(e) => { self.import_status = format!("Imported but save failed: {}", e); }
+                ui.label(egui::RichText::new("Latest transactions").color(MUTED));
+                if ui.small_button("Refresh").clicked() {
+                    if let Ok(port) = self.rpc_port.trim().parse::<u16>() {
+                        match fetch_transactions(self.rpc_host.trim(), port, self.rpc_user.trim(), &self.rpc_pass, 8) {
+                            Ok(txs) => { self.txs = txs; self.tx_status.clear(); }
+                            Err(e) => { self.tx_status = format!("Error: {}", e); }
                         }
                     }
-                    Err(e) => { self.import_status = format!("Import failed: {}", e); }
+                }
+            });
+            ui.add_space(6.0);
+            if self.txs.is_empty() {
+                ui.label(egui::RichText::new("No transactions loaded. Click Refresh.").color(MUTED));
+            } else {
+                for tx in self.txs.iter().take(5) {
+                    ui.separator();
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new(&tx.category).strong());
+                        ui.label(format!("{:+.8} UNIFY", tx.amount));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.label(egui::RichText::new(format!("{} conf", tx.confirmations)).color(MUTED).small());
+                        });
+                    });
                 }
             }
-            if !self.import_status.is_empty() {
-                ui.label(egui::RichText::new(&self.import_status).color(MUTED).small());
-            }
-        });
-
-        card(ui, "Protocol", |ui| {
-            kv(ui, "Client version (packed)", &CLIENT_VERSION.to_string());
-            kv(ui, "Protocol version", &PROTOCOL_VERSION.to_string());
-            kv(
-                ui,
-                "PoW protocol version",
-                &POW_PROTOCOL_VERSION.to_string(),
-            );
-            kv(ui, "PoW client version", &POW_CLIENT_VERSION.to_string());
-            kv(
-                ui,
-                "nProofOfWorkLimit",
-                &format!("{:#010x}", proof_of_work_limit_compact()),
-            );
         });
     }
 
@@ -376,7 +332,12 @@ impl UnifyGui {
                         ui.label(egui::RichText::new(&tx.address).small().color(MUTED));
                     }
                     let short = if tx.txid.len() > 16 { format!("{}...", &tx.txid[..16]) } else { tx.txid.clone() };
-                    ui.label(egui::RichText::new(short).small().color(MUTED));
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new(short).small().color(MUTED));
+                        if ui.small_button("Copy txid").clicked() {
+                            ui.output_mut(|o| o.copied_text = tx.txid.clone());
+                        }
+                    });
                 }
             }
         });
@@ -415,7 +376,12 @@ impl UnifyGui {
             } else {
                 for a in &self.receive_addresses {
                     ui.separator();
-                    ui.monospace(a);
+                    ui.horizontal(|ui| {
+                        ui.monospace(a);
+                        if ui.small_button("Copy").clicked() {
+                            ui.output_mut(|o| o.copied_text = a.clone());
+                        }
+                    });
                 }
             }
         });
@@ -439,28 +405,42 @@ impl UnifyGui {
         card(ui, "Wallet", |ui| {
             kv(ui, "Wallet file", &self.wallet_path);
             kv(ui, "Keys loaded", &self.wallet.keys.len().to_string());
+            if ui.button("Reload wallet file").clicked() {
+                if let Ok(w) = load_wallet(std::path::Path::new(&self.wallet_path)) { self.wallet = w; self.import_status = "Reloaded.".into(); }
+            }
         });
+
+        card(ui, "Import private key (local wallet file)", |ui| {
+            ui.label(egui::RichText::new("Hex or WIF. Saved locally to wallet.json.").color(MUTED).small());
+            ui.horizontal(|ui| { ui.label("Label"); ui.add(egui::TextEdit::singleline(&mut self.import_label).desired_width(180.0)); });
+            ui.horizontal(|ui| { ui.label("Key"); ui.add(egui::TextEdit::singleline(&mut self.import_key).password(true).desired_width(420.0)); });
+            if ui.button("Import & Save").clicked() {
+                let label = if self.import_label.trim().is_empty() { "imported-key".to_string() } else { self.import_label.trim().to_string() };
+                match unify_rust_testing::wallet::import_key_auto(&mut self.wallet, &label, &self.import_key) {
+                    Ok(addr) => {
+                        let path = std::path::Path::new(&self.wallet_path);
+                        match unify_rust_testing::wallet::save_wallet(path, &self.wallet) {
+                            Ok(()) => { self.import_status = format!("Imported {}", addr); self.import_key.clear(); }
+                            Err(e) => { self.import_status = format!("Imported but save failed: {}", e); }
+                        }
+                    }
+                    Err(e) => { self.import_status = format!("Import failed: {}", e); }
+                }
+            }
+            if !self.import_status.is_empty() {
+                ui.label(egui::RichText::new(&self.import_status).color(MUTED).small());
+            }
+        });
+
         card(ui, "Chain", |ui| {
             let gh = genesis_hash().to_string();
             kv(ui, "Genesis hash", &gh);
             kv(ui, "Premine", "2,100,000 UNIFY (2% owner + 8% rewards/giveaway)");
             kv(ui, "Network", "UNIFY own-genesis (WIP)");
         });
-        card(ui, "Protocol", |ui| {
-            kv(ui, "Client version (packed)", &CLIENT_VERSION.to_string());
-            kv(ui, "Protocol version", &PROTOCOL_VERSION.to_string());
-            kv(ui, "PoW protocol / PoW client", &format!("{} / {}", POW_PROTOCOL_VERSION, POW_CLIENT_VERSION));
-            kv(ui, "PoW limit (compact bits)", &format!("0x{:08x}", proof_of_work_limit_compact()));
-        });
-
-        ui.heading(egui::RichText::new("About").size(26.0).strong());
-        ui.add_space(12.0);
-        card(ui, "Unify Rust testing port", |ui| {
-            ui.label(
-                "Incomplete differential-testing port of the original Unify 1.3.0.5 codebase.",
-            );
-            ui.label("UNIFY Rust wallet (WIP). Own-genesis chain. Local premine keys loaded; networking/signing/sync still TODO.");
-            ui.label("Original Unify C++ wallet remains available in ../unify-app.");
+        card(ui, "About", |ui| {
+            ui.label("UNIFY Rust desktop wallet (egui) + C++ node backend.");
+            ui.label("New-genesis chain. Android app remains the official Kotlin release.");
         });
     }
 }
@@ -497,74 +477,81 @@ fn hex_encode(bytes: &[u8]) -> String {
 
 impl eframe::App for UnifyGui {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // auto-refresh
+        if self.last_refresh.elapsed() > std::time::Duration::from_secs(10) {
+            self.refresh_node_status();
+            self.last_refresh = std::time::Instant::now();
+        }
+
         egui::TopBottomPanel::top("topbar").show(ctx, |ui| {
+            ui.add_space(6.0);
             ui.horizontal(|ui| {
                 let texture = self.logo.get_or_insert_with(|| {
-                    let img =
-                        image::load_from_memory(LOGO_BYTES).expect("bundled logo png decodes");
+                    let img = image::load_from_memory(LOGO_BYTES).expect("bundled logo png decodes");
                     let rgba = img.to_rgba8();
                     let (w, h) = rgba.dimensions();
-                    let color = egui::ColorImage::from_rgba_unmultiplied(
-                        [w as usize, h as usize],
-                        &rgba.into_raw(),
-                    );
+                    let color = egui::ColorImage::from_rgba_unmultiplied([w as usize, h as usize], &rgba.into_raw());
                     ctx.load_texture("unify-logo", color, egui::TextureOptions::LINEAR)
                 });
-                let (rect, _response) =
-                    ui.allocate_exact_size(egui::vec2(30.0, 30.0), egui::Sense::hover());
-                ui.painter().image(
-                    texture.id(),
-                    rect,
-                    egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
-                    egui::Color32::WHITE,
-                );
-                ui.label(
-                    egui::RichText::new("UNIFY")
-                        .size(18.0)
-                        .strong()
-                        .color(ACCENT_LIGHT),
-                );
-                ui.label(egui::RichText::new("Rust Testing Port").size(18.0));
+                let (rect, _) = ui.allocate_exact_size(egui::vec2(32.0, 32.0), egui::Sense::hover());
+                ui.painter().image(texture.id(), rect, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
+                ui.add_space(6.0);
+                ui.label(egui::RichText::new("UNIFY").size(20.0).strong().color(ACCENT_LIGHT));
+                ui.label(egui::RichText::new("Wallet").size(20.0).color(MUTED));
+
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(
-                        egui::RichText::new("OUT OF SYNC")
-                            .color(egui::Color32::from_rgb(245, 158, 11))
-                            .strong(),
-                    );
+                    let (label, color) = if self.node_status.ok {
+                        ("CONNECTED", egui::Color32::from_rgb(34, 197, 94))
+                    } else {
+                        ("OFFLINE", egui::Color32::from_rgb(245, 158, 11))
+                    };
+                    ui.label(egui::RichText::new(label).color(color).strong().small());
+                    ui.label(egui::RichText::new(format!("Blocks {}", if self.node_status.ok { self.node_status.blocks.to_string() } else { "-".into() })).color(MUTED).small());
+                    if ui.small_button("Refresh").clicked() { self.refresh_node_status(); self.last_refresh = std::time::Instant::now(); }
                 });
             });
+            ui.add_space(6.0);
         });
 
         egui::SidePanel::left("nav")
-            .default_width(190.0)
+            .default_width(180.0)
             .resizable(false)
             .show(ctx, |ui| {
-                ui.add_space(8.0);
-                for (tab, label) in [
+                ui.add_space(10.0);
+                let tabs = [
                     (Tab::Overview, "Overview"),
+                    (Tab::Send, "Send"),
                     (Tab::Receive, "Receive"),
+                    (Tab::Transactions, "Transactions"),
                     (Tab::Network, "Network"),
                     (Tab::Settings, "Settings"),
-                ] {
-                    if ui.selectable_label(self.tab == tab, label).clicked() {
+                ];
+                for (tab, label) in tabs {
+                    let selected = self.tab == tab;
+                    let text = if selected { egui::RichText::new(label).strong().color(ACCENT_LIGHT) } else { egui::RichText::new(label).color(egui::Color32::from_rgb(220,220,225)) };
+                    if ui.add_sized([160.0, 28.0], egui::SelectableLabel::new(selected, text)).clicked() {
                         self.tab = tab;
                     }
                 }
-                ui.add_space(16.0);
-                ui.label(
-                    egui::RichText::new("UNIFY Rust\nWallet (WIP)")
-                        .color(MUTED)
-                        .small(),
-                );
+                ui.add_space(20.0);
+                ui.separator();
+                ui.add_space(8.0);
+                ui.label(egui::RichText::new("UNIFY new-genesis").color(MUTED).small());
+                ui.label(egui::RichText::new("C++ node + Rust GUI").color(MUTED).small());
             });
 
-        egui::CentralPanel::default().show(ctx, |ui| match self.tab {
-            Tab::Overview => self.overview(ui),
-            Tab::Send => self.send_page(ui),
-            Tab::Receive => self.receive(ui),
-            Tab::Transactions => self.transactions_page(ui),
-            Tab::Network => self.network(ui),
-            Tab::Settings => self.settings(ui),
+        egui::CentralPanel::default().show(ctx, |ui| {
+            egui::ScrollArea::vertical().show(ui, |ui| {
+                ui.add_space(4.0);
+                match self.tab {
+                    Tab::Overview => self.overview(ui),
+                    Tab::Send => self.send_page(ui),
+                    Tab::Receive => self.receive(ui),
+                    Tab::Transactions => self.transactions_page(ui),
+                    Tab::Network => self.network(ui),
+                    Tab::Settings => self.settings(ui),
+                }
+            });
         });
     }
 }
