@@ -6,11 +6,17 @@
 #include <QFontDatabase>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QSortFilterProxyModel>
+
+
 #include <QMessageBox>
 #include <QTimer>
 #include <QTranslator>
 #include <QLibraryInfo>
 #include <QThread>
+#ifdef Q_OS_ANDROID
+#include <QtCore/qnativeinterface.h>
+#endif
 
 #include "guiutil.h"
 #include "clientmodel.h"
@@ -26,6 +32,13 @@
 #include "paymentserver.h"
 #include "splashscreen.h"
 #include "qmlbridge.h"
+
+class RecentTxProxy : public QSortFilterProxyModel {
+public:
+    explicit RecentTxProxy(QObject* parent=nullptr):QSortFilterProxyModel(parent){ setDynamicSortFilter(true); }
+protected:
+    bool filterAcceptsRow(int source_row, const QModelIndex&) const override { return source_row < 3; }
+};
 
 #include <stdint.h>
 
@@ -185,7 +198,26 @@ int main(int argc, char *argv[])
                 QQmlApplicationEngine engine;
                 engine.rootContext()->setContextProperty("wallet", &walletBridge);
                 engine.rootContext()->setContextProperty("client", &clientBridge);
-                engine.rootContext()->setContextProperty("transactions", walletModel ? (QObject*)walletModel->getTransactionTableModel() : (QObject*)nullptr);
+                QAbstractItemModel* txSrc = walletModel ? (QAbstractItemModel*)walletModel->getTransactionTableModel() : nullptr;
+                QObject* txModel = nullptr;
+                QSortFilterProxyModel* recentModel = nullptr;
+                if (txSrc) {
+                    TxSortProxy* sortProxy = new TxSortProxy(&engine);
+                    sortProxy->setSourceModel(txSrc);
+                    sortProxy->setSortRole(Qt::EditRole);
+                    sortProxy->sort(TransactionTableModel::Date, Qt::AscendingOrder);
+
+                    TxLimitProxy* p = new TxLimitProxy(&engine);
+                    p->setSourceModel(sortProxy);
+                    walletBridge.setTxProxy(p);
+                    txModel = p;
+
+                    RecentTxProxy* r = new RecentTxProxy(&engine);
+                    r->setSourceModel(sortProxy);
+                    recentModel = r;
+                }
+                engine.rootContext()->setContextProperty("transactions", txModel);
+                engine.rootContext()->setContextProperty("recentTransactions", recentModel);
                 engine.rootContext()->setContextProperty("addresses", &receiveProxy);
                 engine.rootContext()->setContextProperty("walletModel", walletModel ? (QObject*)walletModel : (QObject*)nullptr);
 
@@ -194,7 +226,27 @@ int main(int argc, char *argv[])
                                  &app, [url](QObject *obj, const QUrl &objUrl) {
                     if (!obj && url == objUrl) QCoreApplication::exit(-1);
                 }, Qt::QueuedConnection);
+#ifdef Q_OS_ANDROID
+                auto hideSplash = []() {
+                    QNativeInterface::QAndroidApplication::runOnAndroidMainThread([]() {
+                        QNativeInterface::QAndroidApplication::hideSplashScreen();
+                    });
+                };
+                hideSplash();
+                QTimer::singleShot(0, hideSplash);
+                QTimer::singleShot(100, hideSplash);
+                QTimer::singleShot(500, hideSplash);
+                QTimer::singleShot(2000, hideSplash);
+                QTimer::singleShot(5000, hideSplash);
+#endif
                 engine.load(url);
+#ifdef Q_OS_ANDROID
+                hideSplash();
+                QTimer::singleShot(100, hideSplash);
+                QTimer::singleShot(500, hideSplash);
+                QTimer::singleShot(2000, hideSplash);
+                QTimer::singleShot(5000, hideSplash);
+#endif
 
                 if (splashref) {
                     splash.finish(nullptr);

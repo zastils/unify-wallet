@@ -359,16 +359,20 @@ public:
 
     void AskFor(const CInv& inv)
     {
+        CInv invReq = inv;
+        extern bool fSPV;
+        if (fSPV && invReq.type == MSG_BLOCK)
+            invReq.type = MSG_FILTERED_BLOCK;
         // We're using mapAskFor as a priority queue,
         // the key is the earliest time the request can be sent
         int64 nRequestTime;
-        limitedmap<CInv, int64>::const_iterator it = mapAlreadyAskedFor.find(inv);
+        limitedmap<CInv, int64>::const_iterator it = mapAlreadyAskedFor.find(invReq);
         if (it != mapAlreadyAskedFor.end())
             nRequestTime = it->second;
         else
             nRequestTime = 0;
         if (fDebugNet)
-            printf("askfor %s   %" PRI64d" (%s)\n", inv.ToString().c_str(), nRequestTime, DateTimeStrFormat("%H:%M:%S", nRequestTime/1000000).c_str());
+            printf("askfor %s   %" PRI64d" (%s)\n", invReq.ToString().c_str(), nRequestTime, DateTimeStrFormat("%H:%M:%S", nRequestTime/1000000).c_str());
 
         // Make sure not to reuse time indexes to keep things in the same order
         int64 nNow = (GetTime() - 1) * 1000000;
@@ -382,8 +386,8 @@ public:
         if (it != mapAlreadyAskedFor.end())
             mapAlreadyAskedFor.update(it, nRequestTime);
         else
-            mapAlreadyAskedFor.insert(std::make_pair(inv, nRequestTime));
-        mapAskFor.insert(std::make_pair(nRequestTime, inv));
+            mapAlreadyAskedFor.insert(std::make_pair(invReq, nRequestTime));
+        mapAskFor.insert(std::make_pair(nRequestTime, invReq));
     }
 
 

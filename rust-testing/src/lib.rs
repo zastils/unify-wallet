@@ -30,3 +30,6 @@ pub mod storage;
 pub mod time;
 pub mod transaction;
 pub mod undo;
+pub mod wallet;
+pub mod own_genesis;
+pub mod rpc;

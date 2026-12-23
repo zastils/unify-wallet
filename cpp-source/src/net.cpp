@@ -1303,6 +1303,15 @@ void ThreadOpenConnections()
             ProcessOneShot();
             BOOST_FOREACH(string strAddr, mapMultiArgs["-connect"])
             {
+                if (FindNode(strAddr.c_str())) continue;
+                // also avoid duplicate when node name differs (resolved ip:port)
+                bool fAlready = false;
+                {
+                    LOCK(cs_vNodes);
+                    BOOST_FOREACH(CNode* pnode, vNodes)
+                        if (!pnode->fInbound) { fAlready = true; break; }
+                }
+                if (fAlready && mapMultiArgs["-connect"].size() == 1) continue;
                 CAddress addr;
                 OpenNetworkConnection(addr, NULL, strAddr.c_str());
                 for (int i = 0; i < 10 && i < nLoop; i++)
@@ -1489,6 +1498,14 @@ bool OpenNetworkConnection(const CAddress& addrConnect, CSemaphoreGrant *grantOu
             return false;
     if (strDest && FindNode(strDest))
         return false;
+    if (strDest) {
+        CService addrResolved;
+        if (Lookup(strDest, addrResolved, GetDefaultPort(), fNameLookup && !HaveNameProxy()))
+        {
+            if (FindNode((CNetAddr)addrResolved) || FindNode(addrResolved.ToStringIPPort().c_str()))
+                return false;
+        }
+    }
 
     CNode* pnode = ConnectNode(addrConnect, strDest);
     boost::this_thread::interruption_point();

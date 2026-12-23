@@ -15,6 +15,7 @@
 #include "ui_interface.h"
 
 #include <boost/filesystem.hpp>
+#include <thread>
 #include <boost/filesystem/fstream.hpp>
 #include <boost/interprocess/sync/file_lock.hpp>
 #include <boost/algorithm/string/predicate.hpp>
@@ -107,6 +108,7 @@ void Shutdown()
     if (pwalletMain)
         bitdb.Flush(false);
     GenerateBitcoins(false, NULL);
+    if (fSPV) SaveSPVHeaders(true);
     StopNode();
     {
         LOCK(cs_main);
@@ -858,7 +860,25 @@ bool AppInit2(boost::thread_group& threadGroup)
 
     // ********************************************************* Step 7: load block chain
 
+    extern bool fSPV;
     fReindex = GetBoolArg("-reindex");
+    fSPV = GetBoolArg("-spv", true); // experimental SPV test build: on by default
+    if (fSPV) {
+        printf("SPV mode enabled (experimental): downloading headers/filtered blocks only, staking disabled\n");
+        SoftSetBoolArg("-staking", false);
+        // Avoid duplicate connections when user has explicit connect/addnode configured
+        if (mapArgs.count("-addnode") == 0 && mapArgs.count("-connect") == 0) {
+            mapMultiArgs["-addnode"].push_back("62.83.182.165");
+            mapMultiArgs["-addnode"].push_back("88.255.37.213");
+        }
+        std::thread([](){
+            for (;;) {
+                MilliSleep(60000);
+                if (!fSPV) break;
+                SaveSPVHeaders(false);
+            }
+        }).detach();
+    }
 
     // Upgrading to 0.8; hard-link the old blknnnn.dat files into /blocks/
     boost::filesystem::path blocksDir = GetDataDir() / "blocks";
@@ -925,6 +945,7 @@ bool AppInit2(boost::thread_group& threadGroup)
                     strLoadError = _("Error loading block database");
                     break;
                 }
+                // SPV headers loaded lazily after startup
 
                 // If the loaded chain has a wrong genesis, bail out immediately
                 // (we're likely using a testnet datadir, or the other way around).

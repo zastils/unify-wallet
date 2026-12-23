@@ -122,6 +122,12 @@ extern unsigned char pchMessageStart[4];
 extern std::map<uint256, CBlock*> mapOrphanBlocks;
 extern bool fImporting;
 extern bool fReindex;
+extern bool fSPV;
+extern bool fSPVHeadersLoaded;
+void SaveSPVHeaders();
+void SaveSPVHeaders(bool force);
+bool LoadSPVHeaders();
+void ResetSPVChainToGenesis();
 extern bool fBenchmark;
 extern int nScriptCheckThreads;
 extern bool fTxIndex;
@@ -1362,7 +1368,11 @@ protected:
 
     // recursive function that traverses tree nodes, consuming the bits and hashes produced by TraverseAndBuild.
     // it returns the hash of the respective node.
-    uint256 TraverseAndExtract(int height, unsigned int pos, unsigned int &nBitsUsed, unsigned int &nHashUsed, std::vector<uint256> &vMatch);
+    uint256 TraverseAndExtract(int height, unsigned int pos, unsigned int &nBitsUsed, unsigned int &nHashUsed, std::vector<uint256> &vMatch, std::vector<unsigned int> *vnIndex = NULL);
+
+public:
+    // extract merkle branch for a single tx index from partial merkle tree
+    uint256 ExtractBranch(unsigned int nIndex, std::vector<uint256> &vMerkleBranch);
 
 public:
 
@@ -1394,6 +1404,7 @@ public:
     // extract the matching txid's represented by this partial merkle tree.
     // returns the merkle root, or 0 in case of failure
     uint256 ExtractMatches(std::vector<uint256> &vMatch);
+    uint256 ExtractMatches(std::vector<uint256> &vMatch, std::vector<unsigned int> &vnIndex);
 };
 
 
@@ -2563,6 +2574,7 @@ public:
     // Create from a CBlock, filtering transactions according to filter
     // Note that this will call IsRelevantAndUpdate on the filter for each transaction,
     // thus the filter will likely be modified.
+    CMerkleBlock() {}
     CMerkleBlock(const CBlock& block, CBloomFilter& filter);
 
     IMPLEMENT_SERIALIZE

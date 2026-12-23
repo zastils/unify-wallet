@@ -17,7 +17,14 @@
 #include "kernel.h"
 #include <boost/algorithm/string/replace.hpp>
 #include <boost/filesystem.hpp>
+#include <thread>
 #include <boost/filesystem/fstream.hpp>
+#ifdef __ANDROID__
+#include <android/log.h>
+#define SPV_LOG(...) do{}while(0)
+#else
+#define SPV_LOG(...) do{}while(0)
+#endif
 
 using namespace std;
 using namespace boost;
@@ -55,6 +62,724 @@ int64 nTimeBestReceived = 0;
 int nScriptCheckThreads = 0;
 bool fImporting = false;
 bool fReindex = false;
+bool fSPV = false;
+std::map<uint256, uint256> mapSPVTxBlock; // txhash -> blockhash (experimental SPV)
+CCriticalSection cs_spvtx;
+
+static std::map<uint256, CPartialMerkleTree> mapSPVPartialTree; // blockhash -> partial merkle tree
+static CCriticalSection cs_spvmerk;
+
+int nSPVInv = 0;
+int nSPVMerkle = 0;
+std::map<int, CBlockHeader> mapSPVHeadersByHeight;
+CCriticalSection cs_spvheaders;
+int nSPVHeaders = 0;
+int nSPVTx = 0;
+std::string strSPVStatus = "idle";
+static bool fSPVHeadersDirty = false;
+int64 nLastSPVSave = 0;
+std::string strSPVSaveStatus = "not saved";
+std::string strSPVLoadStatus = "not loaded";
+bool fSPVHeadersLoaded = false;
+
+static boost::filesystem::path SPVHeadersPath()
+{
+    return GetDataDir() / "spvheaders.dat";
+}
+
+static boost::filesystem::path SPVProofsPath()
+{
+    return GetDataDir() / "spvproofs.dat";
+}
+
+static boost::filesystem::path SPVMerklePath()
+{
+    return GetDataDir() / "spvmerkle.dat";
+}
+
+static boost::filesystem::path SPVStatePath()
+{
+    return GetDataDir() / "spvstate.dat";
+}
+static void SaveSPVState(int bestHeight)
+{
+    try {
+        FILE* f=fopen((SPVStatePath().string()+".tmp").c_str(),"wb"); if(!f) return;
+        fprintf(f,"%d\n",bestHeight); fclose(f);
+        boost::filesystem::rename(SPVStatePath().string()+".tmp", SPVStatePath());
+    } catch (...) {}
+}
+static int LoadSPVStateHeight()
+{
+    try { FILE* f=fopen(SPVStatePath().string().c_str(),"rb"); if(!f) return 0; int h=0; fscanf(f,"%d",&h); fclose(f); return h; } catch(...) { return 0; }
+}
+
+
+static void SaveSPVMerkleTrees()
+{
+    std::vector<std::pair<uint256, CPartialMerkleTree> > v;
+    {
+        LOCK(cs_spvmerk);
+        v.assign(mapSPVPartialTree.begin(), mapSPVPartialTree.end());
+    }
+    if (v.empty()) return;
+    try {
+        boost::filesystem::path tmp = SPVMerklePath(); tmp += ".tmp";
+        boost::filesystem::path bak = SPVMerklePath(); bak += ".bak";
+        {
+            FILE* f = fopen(tmp.string().c_str(), "wb");
+            if (!f) return;
+            CAutoFile file(f, SER_DISK, CLIENT_VERSION);
+            std::string magic = "UNIFYSPVMERK1";
+            unsigned int n = (unsigned int)v.size();
+            file << magic; file << n;
+            for (auto &kv : v) { file << kv.first; file << kv.second; }
+        }
+        try { if (boost::filesystem::exists(bak)) boost::filesystem::remove(bak); } catch (...) {}
+        try { if (boost::filesystem::exists(SPVMerklePath())) boost::filesystem::rename(SPVMerklePath(), bak); } catch (...) {}
+        boost::filesystem::rename(tmp, SPVMerklePath());
+    } catch (...) { try { boost::filesystem::remove(SPVMerklePath().string()+".tmp"); } catch (...) {} }
+}
+
+static void LoadSPVMerkleTrees()
+{
+    boost::filesystem::path path = SPVMerklePath();
+    if (!boost::filesystem::exists(path)) return;
+    try {
+        FILE* f = fopen(path.string().c_str(), "rb");
+        if (!f) return;
+        CAutoFile file(f, SER_DISK, CLIENT_VERSION);
+        std::string magic; unsigned int n=0;
+        file >> magic; if (magic != "UNIFYSPVMERK1") return;
+        file >> n; if (n > 2000000) return;
+        LOCK(cs_spvmerk);
+        for (unsigned int i=0;i<n;i++) {
+            uint256 bh; CPartialMerkleTree t;
+            file >> bh; file >> t;
+            mapSPVPartialTree[bh] = t;
+        }
+        printf("SPV: loaded %u merkle trees\n", n);
+    } catch (...) { }
+}
+
+
+static void SaveSPVProofs()
+{
+    if (!pwalletMain) return;
+    struct P { uint256 txh; uint256 bh; int idx; std::vector<uint256> branch; };
+    std::vector<P> v;
+    {
+        LOCK(pwalletMain->cs_wallet);
+        for (auto &it : pwalletMain->mapWallet) {
+            const CWalletTx &wtx = it.second;
+            if (wtx.hashBlock == 0 || wtx.nIndex < 0 || wtx.vMerkleBranch.empty()) continue;
+            P pr; pr.txh = it.first; pr.bh = wtx.hashBlock; pr.idx = wtx.nIndex; pr.branch = wtx.vMerkleBranch;
+            v.push_back(pr);
+        }
+    }
+    if (v.empty()) return;
+    try {
+        boost::filesystem::path tmp = SPVProofsPath(); tmp += ".tmp";
+        boost::filesystem::path bak = SPVProofsPath(); bak += ".bak";
+        {
+            FILE* f = fopen(tmp.string().c_str(), "wb");
+            if (!f) return;
+            CAutoFile file(f, SER_DISK, CLIENT_VERSION);
+            std::string magic = "UNIFYSPVPROOF1";
+            unsigned int n = (unsigned int)v.size();
+            file << magic;
+            file << n;
+            for (auto &r : v) { file << r.txh; file << r.bh; file << r.idx; file << r.branch; }
+        }
+        try { if (boost::filesystem::exists(bak)) boost::filesystem::remove(bak); } catch (...) {}
+        try { if (boost::filesystem::exists(SPVProofsPath())) boost::filesystem::rename(SPVProofsPath(), bak); } catch (...) {}
+        boost::filesystem::rename(tmp, SPVProofsPath());
+    } catch (...) { try { boost::filesystem::remove(SPVProofsPath().string()+".tmp"); } catch (...) {} }
+}
+
+static void LoadSPVProofs()
+{
+    if (!pwalletMain) return;
+    boost::filesystem::path path = SPVProofsPath();
+    if (!boost::filesystem::exists(path)) return;
+    try {
+        FILE* f = fopen(path.string().c_str(), "rb");
+        if (!f) return;
+        CAutoFile file(f, SER_DISK, CLIENT_VERSION);
+        std::string magic; unsigned int n=0;
+        file >> magic; if (magic != "UNIFYSPVPROOF1") return;
+        file >> n;
+        if (n > 5000000) return;
+        int nApplied=0;
+        LOCK(pwalletMain->cs_wallet);
+        for (unsigned int i=0;i<n;i++) {
+            uint256 txh, bh; int idx=-1; std::vector<uint256> branch;
+            file >> txh; file >> bh; file >> idx; file >> branch;
+            auto it = pwalletMain->mapWallet.find(txh);
+            if (it == pwalletMain->mapWallet.end()) continue;
+            if (it->second.hashBlock == 0) it->second.hashBlock = bh;
+            if (it->second.nIndex < 0) it->second.nIndex = idx;
+            if (it->second.vMerkleBranch.empty()) it->second.vMerkleBranch = branch;
+            it->second.fMerkleVerified = false;
+            nApplied++;
+        }
+        printf("SPV: loaded %u merkle proofs (%d applied)\n", n, nApplied);
+    } catch (...) { }
+}
+
+static void SaveSPVHeadersToFile(const std::vector<CBlockHeader>& v, const std::vector<std::pair<uint256,uint256> >& vTxBlock, bool force)
+{
+    try {
+        boost::filesystem::path path = SPVHeadersPath();
+        boost::filesystem::path tmp(path.string() + ".tmp");
+        FILE* f = fopen(tmp.string().c_str(), "wb");
+        if (!f) return;
+        {
+            CAutoFile file(f, SER_DISK, CLIENT_VERSION);
+            file << std::string("UNIFYSPV2");
+            file << v;
+            file << vTxBlock;
+        }
+        boost::filesystem::rename(tmp, path);
+        char buf[128]; snprintf(buf, sizeof(buf), "saved %u hdrs %um", (unsigned)v.size(), (unsigned)(GetTime()/60));
+        strSPVSaveStatus = buf;
+        printf("SPV: saved %u headers, %u tx mappings to %s\n", (unsigned)v.size(), (unsigned)vTxBlock.size(), path.string().c_str());
+        SaveSPVProofs();
+        SaveSPVMerkleTrees();
+        SaveSPVState((int)v.size());
+    } catch (...) { strSPVSaveStatus = "save failed"; }
+}
+
+void SaveSPVHeaders(bool force)
+{
+    if (!fSPV || !pindexGenesisBlock) return;
+    int64 now = GetTime();
+    if (!force)
+    {
+        if (!fSPVHeadersDirty) return;
+        if (now - nLastSPVSave < 60) return; // every 1 min max
+    }
+    // Merge disk checkpoint into memory if memory is behind
+    try {
+        boost::filesystem::path path = SPVHeadersPath();
+        if (boost::filesystem::exists(path)) {
+            int hdrMapSize = 0;
+            { LOCK(cs_spvheaders); hdrMapSize = (int)mapSPVHeadersByHeight.size(); }
+            FILE* f = fopen(path.string().c_str(), "rb");
+            if (f) {
+                CAutoFile file(f, SER_DISK, CLIENT_VERSION);
+                std::string magic; std::vector<CBlockHeader> vold; std::vector<std::pair<uint256,uint256> > vTxOld;
+                file >> magic; file >> vold;
+                if (magic == "UNIFYSPV2") { try { file >> vTxOld; } catch (...) {} }
+                if ((int)vold.size() > hdrMapSize) {
+                    // rebuild heights from contiguous chain
+                    std::map<uint256, CBlockHeader> byHash;
+                    for (auto &h : vold) byHash[h.GetHash()] = h;
+                    std::map<uint256, uint256> nextByPrev;
+                    for (auto &h : vold) nextByPrev[h.hashPrevBlock] = h.GetHash();
+                    uint256 cur = pindexGenesisBlock ? pindexGenesisBlock->GetBlockHash() : uint256(0);
+                    int height = 0;
+                    LOCK(cs_spvheaders);
+                    while (nextByPrev.count(cur)) {
+                        uint256 child = nextByPrev[cur];
+                        auto itH = byHash.find(child);
+                        if (itH == byHash.end()) break;
+                        height++;
+                        if (mapSPVHeadersByHeight.find(height) == mapSPVHeadersByHeight.end())
+                            mapSPVHeadersByHeight[height] = itH->second;
+                        cur = child;
+                    }
+                }
+            }
+        }
+    } catch (...) {}
+
+    std::vector<CBlockHeader> v;
+    std::vector<std::pair<uint256,uint256> > vTxBlock;
+    {
+        bool empty = false;
+        { LOCK(cs_spvheaders); empty = mapSPVHeadersByHeight.empty(); }
+        if (empty)
+        {
+            std::map<int, CBlockHeader> tmp;
+            {
+                LOCK(cs_main);
+                for (const auto &kv : mapBlockIndex)
+                {
+                    CBlockIndex* p = kv.second;
+                    if (!p || p == pindexGenesisBlock || p->nHeight <= 0) continue;
+                    tmp[p->nHeight] = p->GetBlockHeader();
+                }
+            }
+            LOCK(cs_spvheaders);
+            for (auto &kv : tmp)
+                if (mapSPVHeadersByHeight.find(kv.first) == mapSPVHeadersByHeight.end())
+                    mapSPVHeadersByHeight[kv.first] = kv.second;
+        }
+        // Fill from mapBlockIndex (background save path, not UI thread)
+        std::map<int, CBlockHeader> tmp;
+        {
+            LOCK(cs_main);
+            for (const auto &kv : mapBlockIndex)
+            {
+                CBlockIndex* p = kv.second;
+                if (!p || p == pindexGenesisBlock || p->nHeight <= 0) continue;
+                tmp[p->nHeight] = p->GetBlockHeader();
+            }
+        }
+        LOCK(cs_spvheaders);
+        for (auto &kv : tmp)
+            if (mapSPVHeadersByHeight.find(kv.first) == mapSPVHeadersByHeight.end())
+                mapSPVHeadersByHeight[kv.first] = kv.second;
+        v.reserve(mapSPVHeadersByHeight.size());
+        for (auto &kv : mapSPVHeadersByHeight)
+            v.push_back(kv.second);
+    }
+    {
+        LOCK(cs_spvtx);
+        vTxBlock.assign(mapSPVTxBlock.begin(), mapSPVTxBlock.end());
+    }
+    // Never overwrite a larger on-disk checkpoint with a smaller in-memory one; merge tx mappings.
+    try {
+        boost::filesystem::path path = SPVHeadersPath();
+        if (boost::filesystem::exists(path)) {
+            FILE* f = fopen(path.string().c_str(), "rb");
+            if (f) {
+                CAutoFile file(f, SER_DISK, CLIENT_VERSION);
+                std::string magic; std::vector<CBlockHeader> vold; std::vector<std::pair<uint256,uint256> > vTxOld;
+                file >> magic; file >> vold;
+                if (magic == "UNIFYSPV2") { try { file >> vTxOld; } catch (...) {} }
+                if ((int)vold.size() > (int)v.size()) {
+                    v = vold;
+                }
+                if (vTxOld.size() > vTxBlock.size()) {
+                    std::set<std::pair<uint256,uint256> > seen(vTxBlock.begin(), vTxBlock.end());
+                    for (auto &p : vTxOld) if (seen.insert(p).second) vTxBlock.push_back(p);
+                }
+            }
+        }
+    } catch (...) {}
+    // Also avoid tiny startup checkpoints
+    if ((int)v.size() < 5000) {
+        strSPVSaveStatus = "save skipped (too small)";
+        return;
+    }
+    fSPVHeadersDirty = false;
+    nLastSPVSave = now;
+    if (force)
+    {
+        // shutdown: save synchronously
+        SaveSPVHeadersToFile(v, vTxBlock, true);
+    }
+    else
+    {
+        // background save to avoid stalling UI/net
+        std::thread([v = std::move(v), vTxBlock = std::move(vTxBlock)]() mutable {
+            SaveSPVHeadersToFile(v, vTxBlock, false);
+        }).detach();
+    }
+}
+void SaveSPVHeaders() { SaveSPVHeaders(false); }
+
+bool LoadSPVHeaders()
+{
+    if (!fSPV) { strSPVLoadStatus = "no file"; return false; }
+    boost::filesystem::path path = SPVHeadersPath();
+    if (!boost::filesystem::exists(path)) { strSPVLoadStatus = "no file"; return false; }
+    // Diagnostic: parse only, do not apply
+    try {
+        strSPVLoadStatus = "parsing headers...";
+        FILE* f = fopen(path.string().c_str(), "rb");
+        if (!f) { strSPVLoadStatus = "no file"; return false; }
+        std::string magic;
+        std::vector<CBlockHeader> v;
+        std::vector<std::pair<uint256,uint256> > vTxBlock;
+        {
+            CAutoFile file(f, SER_DISK, CLIENT_VERSION);
+            file >> magic;
+            if (magic != "UNIFYSPV1" && magic != "UNIFYSPV2") {
+                printf("SPV: bad spvheaders magic\n");
+                try { boost::filesystem::remove(path); } catch (...) { }
+                return false;
+            }
+            file >> v;
+            if (magic == "UNIFYSPV2")
+                file >> vTxBlock;
+        }
+        printf("SPV: parsed spvheaders.dat ok (%u headers, %u tx mappings) - applying\n", (unsigned)v.size(), (unsigned)vTxBlock.size());
+        fSPVHeadersLoaded = true;
+        int nSavedHeight = LoadSPVStateHeight();
+        if (nSavedHeight <= 0) nSavedHeight = (int)v.size();
+        // don't fake tip before apply; let UI see real progress
+        { char sbuf[64]; snprintf(sbuf,sizeof(sbuf),"loading %d", nSavedHeight); strSPVLoadStatus=sbuf; }
+        {
+            unsigned int nApplied = 0;
+            // Fast ordered apply + limited fallback passes; release cs_main periodically to avoid UI freeze
+            std::vector<char> applied(v.size(), 0);
+            for (int pass = 0; pass < 5; pass++)
+            {
+                bool progress = false;
+                for (size_t b = 0; b < v.size(); b += 2000)
+                {
+                    size_t bend = std::min(b + (size_t)2000, v.size());
+                    {
+                        LOCK(cs_main);
+                        for (size_t i = b; i < bend; i++)
+                        {
+                            if (applied[i]) continue;
+                            const CBlockHeader& h = v[i];
+                            uint256 hash = h.GetHash();
+                            if (mapBlockIndex.count(hash)) { applied[i] = 1; nApplied++; continue; }
+                            std::map<uint256, CBlockIndex*>::iterator miPrev = mapBlockIndex.find(h.hashPrevBlock);
+                            if (miPrev == mapBlockIndex.end()) continue;
+                            CBlockIndex* pindexNew = new CBlockIndex();
+                            CBlockIndex* &pindex = mapBlockIndex[hash];
+                            pindex = pindexNew;
+                            pindex->phashBlock = &mapBlockIndex.find(hash)->first;
+                            pindex->pprev = (*miPrev).second;
+                            pindex->pnext = NULL;
+                            if (pindex->pprev)
+                                pindex->pprev->pnext = pindex;
+                            pindex->nHeight = pindex->pprev->nHeight + 1;
+                            pindex->nFile = 0;
+                            pindex->nDataPos = 0;
+                            pindex->nUndoPos = 0;
+                            pindex->nChainWork = 0;
+                            pindex->nMint = 0;
+                            pindex->nMoneySupply = 0;
+                            pindex->nFlags = 0;
+                            pindex->nStakeModifier = 0;
+                            pindex->nStakeModifierChecksum = 0;
+                            pindex->hashProof = 0;
+                            pindex->prevoutStake.SetNull();
+                            pindex->nStakeTime = 0;
+                            pindex->nTx = 0;
+                            pindex->nChainTx = 0;
+                            pindex->nStatus = 0;
+                            pindex->nVersion = h.nVersion;
+                            pindex->hashMerkleRoot = h.hashMerkleRoot;
+                            pindex->nTime = h.nTime;
+                            pindex->nBits = h.nBits;
+                            pindex->nNonce = h.nNonce;
+                            if (!pindexBest || pindex->nHeight > pindexBest->nHeight)
+                            {
+                                pindexBest = pindex;
+                                hashBestChain = pindex->GetBlockHash();
+                                nBestHeight = pindexBest->nHeight;
+                            }
+                            applied[i] = 1;
+                            nApplied++;
+                            progress = true;
+                        }
+                    }
+                    if ((b % 10000) == 0) MilliSleep(1);
+                }
+                if (!progress) break;
+            }
+            // Relink pnext once for best chain (fast)
+            {
+                LOCK(cs_main);
+                CBlockIndex* p = pindexBest;
+                while (p && p->pprev && p->pprev->pnext != p) { p->pprev->pnext = p; p = p->pprev; }
+            }
+            {
+                LOCK(cs_spvheaders);
+                // Store from applied mapBlockIndex (has heights)
+                for (const auto &kv : mapBlockIndex)
+                {
+                    CBlockIndex* p = kv.second;
+                    if (p && p != pindexGenesisBlock && p->nHeight > 0)
+                        mapSPVHeadersByHeight[p->nHeight] = p->GetBlockHeader();
+                }
+                // Also store raw headers by reconstructing height from prev links in-memory map
+                for (const CBlockHeader& h : v)
+                {
+                    auto it = mapBlockIndex.find(h.GetHash());
+                    if (it != mapBlockIndex.end() && it->second && it->second->nHeight > 0)
+                        mapSPVHeadersByHeight[it->second->nHeight] = h;
+                }
+            }
+            printf("SPV: applied %u headers, best=%d\n", nApplied, nBestHeight);
+            SPV_LOG("applied %u headers, best=%d", nApplied, nBestHeight);
+            char lbuf[96]; snprintf(lbuf,sizeof(lbuf),"loaded %u/%u best=%d", nApplied,(unsigned)v.size(),nBestHeight); strSPVLoadStatus=lbuf;
+        }
+        {
+            LOCK(cs_spvtx);
+            for (const auto &kv : vTxBlock)
+                mapSPVTxBlock[kv.first] = kv.second;
+        }
+        if (pwalletMain)
+        {
+            std::map<uint256,uint256> txBlockCopy;
+            {
+                LOCK(cs_spvtx);
+                txBlockCopy = mapSPVTxBlock;
+            }
+            LOCK(pwalletMain->cs_wallet);
+            for (auto &it : pwalletMain->mapWallet)
+            {
+                if (it.second.hashBlock != 0) continue;
+                std::map<uint256,uint256>::iterator mi = txBlockCopy.find(it.first);
+                if (mi != txBlockCopy.end())
+                    it.second.hashBlock = mi->second;
+            }
+        }
+        return true;
+    } catch (std::exception& e) {
+        printf("SPV: parse failed (%s), deleting\n", e.what());
+        try { boost::filesystem::remove(path); } catch (...) { }
+        return false;
+    } catch (...) {
+        printf("SPV: parse failed, deleting\n");
+        try { boost::filesystem::remove(path); } catch (...) { }
+        return false;
+    }
+    try {
+        strSPVLoadStatus = "loading...";
+        FILE* f = fopen(path.string().c_str(), "rb");
+        if (!f) { strSPVLoadStatus = "no file"; return false; }
+        std::string magic;
+        std::vector<CBlockHeader> v;
+        std::vector<std::pair<uint256,uint256> > vTxBlock;
+        {
+            CAutoFile file(f, SER_DISK, CLIENT_VERSION);
+            file >> magic;
+            if (magic != "UNIFYSPV1" && magic != "UNIFYSPV2") {
+                printf("SPV: bad spvheaders magic, ignoring\n");
+                try { boost::filesystem::remove(path); } catch (...) { }
+                return false;
+            }
+            file >> v;
+            if (magic == "UNIFYSPV2")
+                file >> vTxBlock;
+        }
+        // Apply after file is fully read/closed.
+        {
+            LOCK(cs_main);
+            for (const CBlockHeader& h : v)
+            {
+                uint256 hash = h.GetHash();
+                if (mapBlockIndex.count(hash)) continue;
+                std::map<uint256, CBlockIndex*>::iterator miPrev = mapBlockIndex.find(h.hashPrevBlock);
+                if (miPrev == mapBlockIndex.end()) continue;
+                CBlockIndex* pindexNew = new CBlockIndex();
+                CBlockIndex* &pindex = mapBlockIndex[hash];
+                pindex = pindexNew;
+                pindex->phashBlock = &mapBlockIndex.find(hash)->first;
+                pindex->pprev = (*miPrev).second;
+                pindex->pnext = NULL;
+                if (pindex->pprev) pindex->pprev->pnext = pindex;
+                pindex->nHeight = pindex->pprev->nHeight + 1;
+                pindex->nFile = 0;
+                pindex->nDataPos = 0;
+                pindex->nUndoPos = 0;
+                pindex->nChainWork = 0;
+                pindex->nMint = 0;
+                pindex->nMoneySupply = 0;
+                pindex->nFlags = 0;
+                pindex->nStakeModifier = 0;
+                pindex->nStakeModifierChecksum = 0;
+                pindex->hashProof = 0;
+                pindex->prevoutStake.SetNull();
+                pindex->nStakeTime = 0;
+                pindex->nTx = 0;
+                pindex->nChainTx = 0;
+                pindex->nStatus = 0;
+                pindex->nVersion = h.nVersion;
+                pindex->hashMerkleRoot = h.hashMerkleRoot;
+                pindex->nTime = h.nTime;
+                pindex->nBits = h.nBits;
+                pindex->nNonce = h.nNonce;
+                if (!pindexBest || pindex->nHeight > pindexBest->nHeight)
+                {
+                    // basic SPV reorg handling: unlink old best branch pnext down to fork, then link new branch
+                    CBlockIndex* poldBest = pindexBest;
+                    CBlockIndex* pold = pindexBest;
+                    CBlockIndex* pnew = pindex;
+                    while (pold && pold->nHeight > pnew->nHeight) pold = pold->pprev;
+                    CBlockIndex* pnew2 = pnew;
+                    while (pnew2 && pnew2->nHeight > (pold ? pold->nHeight : -1)) pnew2 = pnew2->pprev;
+                    while (pold && pnew2 && pold != pnew2) { pold = pold->pprev; pnew2 = pnew2->pprev; }
+                    // pold/pnew2 is fork
+                    bool fReorg = (poldBest && pold && pold != poldBest);
+                    if (fReorg)
+                        printf("SPV: reorg detected fork=%d oldTip=%d newTip=%d (refreshing wallet tx mappings)\n", pold->nHeight, poldBest->nHeight, pindex->nHeight);
+                    CBlockIndex* p = poldBest;
+                    while (p && p != pold) { CBlockIndex* prev=p->pprev; if (prev) prev->pnext=NULL; p=prev; }
+                    // link new branch
+                    p = pindex;
+                    while (p && p->pprev && p != pold) { p->pprev->pnext = p; p = p->pprev; }
+                    if (pold && p == pold) pold->pnext = (pindex->nHeight == pold->nHeight+1 ? pindex : pold->pnext);
+                    // ensure full link
+                    p = pindex; while (p && p->pprev) { p->pprev->pnext = p; p = p->pprev; }
+                    pindexBest = pindex;
+                    hashBestChain = pindex->GetBlockHash();
+                    nBestHeight = pindexBest->nHeight;
+                    nTimeBestReceived = GetTime();
+                    if (fReorg && pwalletMain) {
+                        // Conservative replay/refresh: remap all wallet txs from SPV tx->block map against current main chain
+                        std::map<uint256,uint256> txBlockCopy;
+                        { LOCK(cs_spvtx); txBlockCopy = mapSPVTxBlock; }
+                        LOCK(pwalletMain->cs_wallet);
+                        for (auto &it : pwalletMain->mapWallet) {
+                            std::map<uint256,uint256>::iterator mt = txBlockCopy.find(it.first);
+                            if (mt != txBlockCopy.end()) {
+                                std::map<uint256, CBlockIndex*>::iterator mi2 = mapBlockIndex.find(mt->second);
+                                if (mi2 != mapBlockIndex.end() && mi2->second && mi2->second->IsInMainChain()) {
+                                    it.second.hashBlock = mt->second;
+                                    it.second.fMerkleVerified = false;
+                                    continue;
+                                }
+                            }
+                            // No known main-chain mapping; clear only if previously set to a non-main-chain block
+                            if (it.second.hashBlock != 0) {
+                                std::map<uint256, CBlockIndex*>::iterator mi = mapBlockIndex.find(it.second.hashBlock);
+                                bool inMain = (mi != mapBlockIndex.end() && mi->second && mi->second->IsInMainChain());
+                                if (!inMain) it.second.hashBlock = 0;
+                            }
+                        }
+                    }
+
+                }
+                {
+                    LOCK(cs_spvheaders);
+                    if (pindex->nHeight > 0)
+                        mapSPVHeadersByHeight[pindex->nHeight] = pindex->GetBlockHeader();
+                }
+            }
+        }
+        {
+            LOCK(cs_spvtx);
+            for (const auto &kv : vTxBlock)
+                mapSPVTxBlock[kv.first] = kv.second;
+        }
+        if (pwalletMain)
+        {
+            std::map<uint256,uint256> txBlockCopy;
+            {
+                LOCK(cs_spvtx);
+                txBlockCopy = mapSPVTxBlock;
+            }
+            LOCK(pwalletMain->cs_wallet);
+            for (auto &it : pwalletMain->mapWallet)
+            {
+                if (it.second.hashBlock != 0) continue;
+                std::map<uint256,uint256>::iterator mi = txBlockCopy.find(it.first);
+                if (mi != txBlockCopy.end())
+                    it.second.hashBlock = mi->second;
+            }
+        }
+        LoadSPVProofs();
+        LoadSPVMerkleTrees();
+        // Apply merkle trees to wallet txs (index + branch for proof verification)
+        if (pwalletMain) {
+            std::map<uint256, CPartialMerkleTree> trees;
+            { LOCK(cs_spvmerk); trees = mapSPVPartialTree; }
+            LOCK(pwalletMain->cs_wallet);
+            for (auto &kt : trees) {
+                std::vector<uint256> vMatch; std::vector<unsigned int> vnIndex;
+                CPartialMerkleTree treeCopy = kt.second;
+                uint256 root = treeCopy.ExtractMatches(vMatch, vnIndex);
+                (void)root;
+                for (size_t i=0;i<vMatch.size() && i<vnIndex.size(); i++) {
+                    auto it = pwalletMain->mapWallet.find(vMatch[i]);
+                    if (it == pwalletMain->mapWallet.end()) continue;
+                    if (it->second.hashBlock == 0) it->second.hashBlock = kt.first;
+                    if (it->second.nIndex < 0) it->second.nIndex = (int)vnIndex[i];
+                    if (it->second.vMerkleBranch.empty()) {
+                        std::vector<uint256> branch;
+                        CPartialMerkleTree tree2 = kt.second;
+                        uint256 root2 = tree2.ExtractBranch(vnIndex[i], branch);
+                        if (root2 != 0 && !branch.empty())
+                            it->second.vMerkleBranch = branch;
+                    }
+                    it->second.fMerkleVerified = false;
+                }
+            }
+        }
+        printf("SPV: loaded %u headers, %u tx mappings, best=%d\n", (unsigned)v.size(), (unsigned)vTxBlock.size(), nBestHeight);
+        std::thread([](){
+            MilliSleep(30000);
+            if (!pwalletMain) return;
+            int nTx=0,nHB=0;
+            {
+                LOCK(pwalletMain->cs_wallet);
+                nTx = (int)pwalletMain->mapWallet.size();
+                for (auto &it : pwalletMain->mapWallet) if (it.second.hashBlock != 0) nHB++;
+            }
+            int64_t nBal = pwalletMain->GetBalance();
+            int64_t nUnconf = pwalletMain->GetUnconfirmedBalance();
+            int64_t nImm = pwalletMain->GetImmatureBalance();
+            printf("SPV: walletdiag tx=%d hashBlock=%d bal=%lld unconf=%lld imm=%lld\n", nTx,nHB,(long long)nBal,(long long)nUnconf,(long long)nImm);
+        }).detach();
+        // Kick peers to request blocks after resume
+        {
+            LOCK(cs_vNodes);
+            for (CNode* pnode : vNodes) {
+                if (pindexBest)
+                    pnode->PushGetBlocks(pindexBest, uint256(0));
+                else if (pindexGenesisBlock)
+                    pnode->PushGetBlocks(pindexGenesisBlock, uint256(0));
+            }
+        }
+        return true;
+    } catch (std::exception& e) {
+        printf("SPV: failed to load spvheaders.dat (%s), deleting\n", e.what());
+        try { boost::filesystem::remove(SPVHeadersPath()); } catch (...) { }
+        try { ResetSPVChainToGenesis(); } catch (...) { }
+        return false;
+    } catch (...) {
+        printf("SPV: failed to load spvheaders.dat, deleting\n");
+        try { boost::filesystem::remove(SPVHeadersPath()); } catch (...) { }
+        try { ResetSPVChainToGenesis(); } catch (...) { }
+        return false;
+    }
+}
+
+void ResetSPVChainToGenesis()
+{
+    if (!fSPV) return;
+    LOCK(cs_main);
+    // keep only genesis
+    std::vector<CBlockIndex*> toDelete;
+    for (auto &kv : mapBlockIndex)
+    {
+        CBlockIndex* p = kv.second;
+        if (p && p != pindexGenesisBlock)
+            toDelete.push_back(p);
+    }
+    // erase non-genesis entries
+    for (auto it = mapBlockIndex.begin(); it != mapBlockIndex.end(); )
+    {
+        if (it->second && it->second != pindexGenesisBlock)
+            it = mapBlockIndex.erase(it);
+        else
+            ++it;
+    }
+    for (CBlockIndex* p : toDelete)
+        delete p;
+    pindexBest = pindexGenesisBlock;
+    hashBestChain = pindexGenesisBlock ? pindexGenesisBlock->GetBlockHash() : 0;
+    nBestHeight = pindexGenesisBlock ? pindexGenesisBlock->nHeight : -1;
+    nTimeBestReceived = GetTime();
+    setBlockIndexValid.clear();
+    if (pindexGenesisBlock) setBlockIndexValid.insert(pindexGenesisBlock);
+    // keep mapSPVHeadersByHeight - don't wipe checkpoint data
+    {
+        // clear limitedmap (no clear() method)
+        std::vector<CInv> vInvs;
+        for (limitedmap<CInv,int64>::const_iterator it = mapAlreadyAskedFor.begin(); it != mapAlreadyAskedFor.end(); ++it)
+            vInvs.push_back(it->first);
+        for (const CInv &inv : vInvs)
+            mapAlreadyAskedFor.erase(inv);
+    }
+    nSPVMerkle = 0;
+    nSPVHeaders = 0;
+    nSPVInv = 0;
+    strSPVStatus = "rescan reset to genesis";
+    try { boost::filesystem::remove(SPVHeadersPath()); } catch (...) { }
+    printf("SPV: reset header chain to genesis\n");
+}
 bool fBenchmark = false;
 bool fTxIndex = false;
 unsigned int nCoinCacheSize = 5000;
@@ -935,12 +1660,17 @@ void CTxMemPool::queryHashes(std::vector<uint256>& vtxid)
 
 int CMerkleTx::GetHeightInMainChain(CBlockIndex* &pindexRet) const
 {
-return GetDepthInMainChain(pindexRet) + pindexBest->nHeight - 1;
+    int nDepth = GetDepthInMainChain(pindexRet);
+    if (nDepth <= 0 || !pindexBest)
+        return 0;
+    return nDepth + pindexBest->nHeight - 1;
 }
 
 int CMerkleTx::GetDepthInMainChainINTERNAL(CBlockIndex* &pindexRet) const
 {
-    if (hashBlock == 0 || nIndex == -1)
+    if (hashBlock == 0)
+        return 0;
+    if (nIndex == -1 && !fSPV)
         return 0;
 
     // Find the block it claims to be in
@@ -954,12 +1684,20 @@ int CMerkleTx::GetDepthInMainChainINTERNAL(CBlockIndex* &pindexRet) const
     // Make sure the merkle branch connects to this block
     if (!fMerkleVerified)
     {
-        if (CBlock::CheckMerkleBranch(GetHash(), vMerkleBranch, nIndex) != pindex->hashMerkleRoot)
+        if (nIndex >= 0 && !vMerkleBranch.empty()) {
+            if (CBlock::CheckMerkleBranch(GetHash(), vMerkleBranch, nIndex) != pindex->hashMerkleRoot)
+                return 0;
+            fMerkleVerified = true;
+        } else if (fSPV) {
+            // Experimental SPV fallback: trust tx->block mapping when merkle proof not stored
+            fMerkleVerified = true;
+        } else {
             return 0;
-        fMerkleVerified = true;
+        }
     }
 
     pindexRet = pindex;
+    if (!pindexBest) return 0;
     return pindexBest->nHeight - pindex->nHeight + 1;
 }
 
@@ -2984,7 +3722,7 @@ void CPartialMerkleTree::TraverseAndBuild(int height, unsigned int pos, const st
     }
 }
 
-uint256 CPartialMerkleTree::TraverseAndExtract(int height, unsigned int pos, unsigned int &nBitsUsed, unsigned int &nHashUsed, std::vector<uint256> &vMatch) {
+uint256 CPartialMerkleTree::TraverseAndExtract(int height, unsigned int pos, unsigned int &nBitsUsed, unsigned int &nHashUsed, std::vector<uint256> &vMatch, std::vector<unsigned int> *vnIndex) {
     if (nBitsUsed >= vBits.size()) {
         // overflowed the bits array - failure
         fBad = true;
@@ -2999,14 +3737,16 @@ uint256 CPartialMerkleTree::TraverseAndExtract(int height, unsigned int pos, uns
             return 0;
         }
         const uint256 &hash = vHash[nHashUsed++];
-        if (height==0 && fParentOfMatch) // in case of height 0, we have a matched txid
+        if (height==0 && fParentOfMatch) { // in case of height 0, we have a matched txid
             vMatch.push_back(hash);
+            if (vnIndex) vnIndex->push_back(pos);
+        }
         return hash;
     } else {
         // otherwise, descend into the subtrees to extract matched txids and hashes
-        uint256 left = TraverseAndExtract(height-1, pos*2, nBitsUsed, nHashUsed, vMatch), right;
+        uint256 left = TraverseAndExtract(height-1, pos*2, nBitsUsed, nHashUsed, vMatch, vnIndex), right;
         if (pos*2+1 < CalcTreeWidth(height-1))
-            right = TraverseAndExtract(height-1, pos*2+1, nBitsUsed, nHashUsed, vMatch);
+            right = TraverseAndExtract(height-1, pos*2+1, nBitsUsed, nHashUsed, vMatch, vnIndex);
         else
             right = left;
         // and combine them before returning
@@ -3031,7 +3771,74 @@ CPartialMerkleTree::CPartialMerkleTree(const std::vector<uint256> &vTxid, const 
 CPartialMerkleTree::CPartialMerkleTree() : nTransactions(0), fBad(true) {}
 
 uint256 CPartialMerkleTree::ExtractMatches(std::vector<uint256> &vMatch) {
+    std::vector<unsigned int> vnIndex;
+    return ExtractMatches(vMatch, vnIndex);
+}
+
+
+uint256 CPartialMerkleTree::ExtractBranch(unsigned int nIndex, std::vector<uint256> &vMerkleBranch)
+{
+    vMerkleBranch.clear();
+    if (nTransactions == 0 || nIndex >= nTransactions) return 0;
+    if (nTransactions > MAX_BLOCK_SIZE / 60) return 0;
+    if (vHash.size() > nTransactions) return 0;
+    if (vBits.size() < vHash.size()) return 0;
+    int nHeight = 0;
+    while (CalcTreeWidth(nHeight) > 1) nHeight++;
+
+    unsigned int nBitsUsed = 0, nHashUsed = 0;
+    bool fFound = false;
+    std::vector<uint256> vMatchTmp;
+    std::vector<unsigned int> vIdxTmp;
+
+    std::function<uint256(int,unsigned int)> walk;
+    walk = [&](int height, unsigned int pos) -> uint256 {
+        if (nBitsUsed >= vBits.size()) { fBad = true; return uint256(0); }
+        bool fParentOfMatch = vBits[nBitsUsed++];
+        if (height==0 || !fParentOfMatch) {
+            if (nHashUsed >= vHash.size()) { fBad = true; return uint256(0); }
+            const uint256 &hash = vHash[nHashUsed++];
+            if (height==0 && fParentOfMatch) {
+                if (pos == nIndex) fFound = true;
+                vMatchTmp.push_back(hash);
+                vIdxTmp.push_back(pos);
+            }
+            return hash;
+        } else {
+            unsigned int nLeft = pos*2;
+            unsigned int nRight = pos*2+1;
+            // determine which side contains target
+            bool leftHasTarget = (nIndex >> height) == (nLeft >> (height-1)) ? false : false;
+            // simpler: compute range
+            unsigned int leftMin = nLeft << (height-1);
+            unsigned int leftMax = ((nLeft+1) << (height-1));
+            bool targetLeft = (nIndex >= leftMin && nIndex < leftMax);
+            uint256 left = walk(height-1, nLeft);
+            uint256 right;
+            if (nRight < CalcTreeWidth(height-1)) {
+                right = walk(height-1, nRight);
+            } else {
+                right = left;
+            }
+            // if target was in this subtree, record sibling
+            unsigned int rightMin = nRight << (height-1);
+            unsigned int rightMax = ((nRight+1) << (height-1));
+            bool targetRight = (nIndex >= rightMin && nIndex < rightMax);
+            if (targetLeft) vMerkleBranch.push_back(right);
+            else if (targetRight) vMerkleBranch.push_back(left);
+            return Hash(BEGIN(left), END(left), BEGIN(right), END(right));
+        }
+    };
+
+    uint256 hashMerkleRoot = walk(nHeight, 0);
+    if (fBad || !fFound) return 0;
+    if ((nBitsUsed+7)/8 != (vBits.size()+7)/8) return 0;
+    if (nHashUsed != vHash.size()) return 0;
+    return hashMerkleRoot;
+}
+uint256 CPartialMerkleTree::ExtractMatches(std::vector<uint256> &vMatch, std::vector<unsigned int> &vnIndex) {
     vMatch.clear();
+    vnIndex.clear();
     // An empty set will not work
     if (nTransactions == 0)
         return 0;
@@ -3050,7 +3857,7 @@ uint256 CPartialMerkleTree::ExtractMatches(std::vector<uint256> &vMatch) {
         nHeight++;
     // traverse the partial tree
     unsigned int nBitsUsed = 0, nHashUsed = 0;
-    uint256 hashMerkleRoot = TraverseAndExtract(nHeight, 0, nBitsUsed, nHashUsed, vMatch);
+    uint256 hashMerkleRoot = TraverseAndExtract(nHeight, 0, nBitsUsed, nHashUsed, vMatch, &vnIndex);
     // verify that no problems occured during the tree traversal
     if (fBad)
         return 0;
@@ -3671,6 +4478,8 @@ bool static AlreadyHave(const CInv& inv)
     case MSG_BLOCK:
         return mapBlockIndex.count(inv.hash) ||
                mapOrphanBlocks.count(inv.hash);
+    case MSG_FILTERED_BLOCK:
+        return fSPV ? (mapBlockIndex.count(inv.hash) || mapOrphanBlocks.count(inv.hash)) : true;
     }
     // Don't know what it is, just say we already got one
     return true;
@@ -3960,6 +4769,14 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
     else if (strCommand == "verack")
     {
         pfrom->SetRecvVersion(min(pfrom->nVersion, PROTOCOL_VERSION));
+        if (fSPV)
+        {
+            pfrom->fRelayTxes = true;
+            if (pindexBest)
+                pfrom->PushGetBlocks(pindexBest, uint256(0));
+            else if (pindexGenesisBlock)
+                pfrom->PushGetBlocks(pindexGenesisBlock, uint256(0));
+        }
     }
 
 
@@ -4202,14 +5019,32 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
 
         bool fMissingInputs = false;
         CValidationState state;
-        if (tx.AcceptToMemoryPool(state, true, true, &fMissingInputs))
+        if (fSPV)
+        {
+            nSPVTx++;
+            strSPVStatus = "tx";
+            if (pwalletMain)
+            {
+                pwalletMain->AddToWalletIfInvolvingMe(tx.GetHash(), tx, NULL, true, false);
+                LOCK(pwalletMain->cs_wallet);
+                std::map<uint256, CWalletTx>::iterator itw = pwalletMain->mapWallet.find(tx.GetHash());
+                if (itw != pwalletMain->mapWallet.end())
+                {
+                    LOCK(cs_spvtx);
+                    std::map<uint256,uint256>::iterator mi = mapSPVTxBlock.find(tx.GetHash());
+                    if (mi != mapSPVTxBlock.end())
+                        itw->second.hashBlock = mi->second;
+                }
+            }
+        }
+        else if (tx.AcceptToMemoryPool(state, true, true, &fMissingInputs))
         {
             RelayTransaction(tx, inv.hash);
             mapAlreadyAskedFor.erase(inv);
             vWorkQueue.push_back(inv.hash);
             vEraseQueue.push_back(inv.hash);
 
-            printf("AcceptToMemoryPool: %s %s : accepted %s (poolsz %" PRIszu")\n",
+            printf("AcceptToMemoryPool: %s %s : accepted %s (poolsz %" PRIszu ")\n",
                 pfrom->addr.ToString().c_str(), pfrom->cleanSubVer.c_str(),
                 tx.GetHash().ToString().c_str(),
                 mempool.mapTx.size());
@@ -4260,7 +5095,7 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                 printf("mapOrphan overflow, removed %u tx\n", nEvicted);
         }
         int nDoS = 0;
-        if (state.IsInvalid(nDoS))
+        if (!fSPV && state.IsInvalid(nDoS))
         {
             printf("%s from %s %s was not accepted into the memory pool\n", tx.GetHash().ToString().c_str(),
                 pfrom->addr.ToString().c_str(), pfrom->cleanSubVer.c_str());
@@ -4293,6 +5128,223 @@ bool static ProcessMessage(CNode* pfrom, string strCommand, CDataStream& vRecv)
                 pfrom->Misbehaving(nDoS);
     }
 
+
+    else if (strCommand == "merkleblock" && fSPV && !fImporting && !fReindex)
+    {
+      try {
+        CMerkleBlock merkle;
+        vRecv >> merkle;
+
+        uint256 hash = merkle.header.GetHash();
+        CInv inv(MSG_FILTERED_BLOCK, hash);
+        pfrom->AddInventoryKnown(inv);
+
+        std::vector<uint256> vMatch;
+        std::vector<unsigned int> vnIndex;
+        uint256 merkleRoot = merkle.txn.ExtractMatches(vMatch, vnIndex);
+        if (merkleRoot != merkle.header.hashMerkleRoot)
+        {
+            strSPVStatus = "merkle root mismatch";
+            printf("SPV: merkleblock merkle root mismatch %s\n", hash.ToString().c_str());
+            // PoC: don't ban peer for now, just skip
+            return true;
+        }
+        if (!vMatch.empty()) {
+            LOCK(cs_spvmerk);
+            mapSPVPartialTree[hash] = merkle.txn;
+        }
+
+        {
+            LOCK(cs_main);
+            mapAlreadyAskedFor.erase(inv);
+            if (!mapBlockIndex.count(hash))
+            {
+                CBlockIndex* pindexNew = new CBlockIndex();
+                if (!pindexNew) return error("SPV: new CBlockIndex failed");
+                CBlockIndex* &pindex = mapBlockIndex[hash];
+                pindex = pindexNew;
+                pindex->phashBlock = &mapBlockIndex.find(hash)->first;
+                pindex->pprev = NULL;
+                pindex->pnext = NULL;
+                pindex->nHeight = 0;
+                pindex->nFile = 0;
+                pindex->nDataPos = 0;
+                pindex->nUndoPos = 0;
+                pindex->nChainWork = 0;
+                pindex->nMint = 0;
+                pindex->nMoneySupply = 0;
+                pindex->nFlags = 0;
+                pindex->nStakeModifier = 0;
+                pindex->nStakeModifierChecksum = 0;
+                pindex->hashProof = 0;
+                pindex->prevoutStake.SetNull();
+                pindex->nStakeTime = 0;
+                pindex->nTx = 0;
+                pindex->nChainTx = 0;
+                pindex->nStatus = 0;
+                pindex->nVersion = merkle.header.nVersion;
+                pindex->hashMerkleRoot = merkle.header.hashMerkleRoot;
+                pindex->nTime = merkle.header.nTime;
+                pindex->nBits = merkle.header.nBits;
+                pindex->nNonce = merkle.header.nNonce;
+
+                map<uint256, CBlockIndex*>::iterator miPrev = mapBlockIndex.find(merkle.header.hashPrevBlock);
+                if (miPrev != mapBlockIndex.end())
+                {
+                    pindex->pprev = (*miPrev).second;
+                    if (pindex->pprev) pindex->pprev->pnext = pindex;
+                    pindex->nHeight = pindex->pprev->nHeight + 1;
+                }
+                else
+                {
+                    // Unknown prev; don't accept orphan SPV header
+                    mapBlockIndex.erase(hash);
+                    delete pindexNew;
+                    return true;
+                }
+
+                // Basic header sanity (full PoS kernel validation not possible in SPV without block tx data)
+                if (pindex->nBits == 0 || hash == 0)
+                {
+                    mapBlockIndex.erase(hash);
+                    delete pindexNew;
+                    strSPVStatus = "bad header";
+                    return true;
+                }
+                if (pindex->GetBlockTime() > GetAdjustedTime() + 2 * 60 * 60)
+                {
+                    mapBlockIndex.erase(hash);
+                    delete pindexNew;
+                    strSPVStatus = "header time too new";
+                    return true;
+                }
+                if (pindex->pprev && pindex->GetBlockTime() < pindex->pprev->GetBlockTime() - 60*60)
+                {
+                    mapBlockIndex.erase(hash);
+                    delete pindexNew;
+                    strSPVStatus = "header time too old";
+                    return true;
+                }
+                if (!Checkpoints::CheckHardened(pindex->nHeight, hash))
+                {
+                    mapBlockIndex.erase(hash);
+                    delete pindexNew;
+                    strSPVStatus = "checkpoint mismatch";
+                    return true;
+                }
+
+                if (!pindexBest || pindex->nHeight > pindexBest->nHeight)
+                {
+                    // basic SPV reorg handling: unlink old best branch pnext down to fork, then link new branch
+                    CBlockIndex* poldBest = pindexBest;
+                    CBlockIndex* pold = pindexBest;
+                    CBlockIndex* pnew = pindex;
+                    while (pold && pold->nHeight > pnew->nHeight) pold = pold->pprev;
+                    CBlockIndex* pnew2 = pnew;
+                    while (pnew2 && pnew2->nHeight > (pold ? pold->nHeight : -1)) pnew2 = pnew2->pprev;
+                    while (pold && pnew2 && pold != pnew2) { pold = pold->pprev; pnew2 = pnew2->pprev; }
+                    // pold/pnew2 is fork
+                    bool fReorg = (poldBest && pold && pold != poldBest);
+                    if (fReorg)
+                        printf("SPV: reorg detected fork=%d oldTip=%d newTip=%d (refreshing wallet tx mappings)\n", pold->nHeight, poldBest->nHeight, pindex->nHeight);
+                    CBlockIndex* p = poldBest;
+                    while (p && p != pold) { CBlockIndex* prev=p->pprev; if (prev) prev->pnext=NULL; p=prev; }
+                    // link new branch
+                    p = pindex;
+                    while (p && p->pprev && p != pold) { p->pprev->pnext = p; p = p->pprev; }
+                    if (pold && p == pold) pold->pnext = (pindex->nHeight == pold->nHeight+1 ? pindex : pold->pnext);
+                    // ensure full link
+                    p = pindex; while (p && p->pprev) { p->pprev->pnext = p; p = p->pprev; }
+                    pindexBest = pindex;
+                    hashBestChain = pindex->GetBlockHash();
+                    nBestHeight = pindexBest->nHeight;
+                    nTimeBestReceived = GetTime();
+                    if (fReorg && pwalletMain) {
+                        // Conservative replay/refresh: remap all wallet txs from SPV tx->block map against current main chain
+                        std::map<uint256,uint256> txBlockCopy;
+                        { LOCK(cs_spvtx); txBlockCopy = mapSPVTxBlock; }
+                        LOCK(pwalletMain->cs_wallet);
+                        for (auto &it : pwalletMain->mapWallet) {
+                            std::map<uint256,uint256>::iterator mt = txBlockCopy.find(it.first);
+                            if (mt != txBlockCopy.end()) {
+                                std::map<uint256, CBlockIndex*>::iterator mi2 = mapBlockIndex.find(mt->second);
+                                if (mi2 != mapBlockIndex.end() && mi2->second && mi2->second->IsInMainChain()) {
+                                    it.second.hashBlock = mt->second;
+                                    it.second.fMerkleVerified = false;
+                                    continue;
+                                }
+                            }
+                            // No known main-chain mapping; clear only if previously set to a non-main-chain block
+                            if (it.second.hashBlock != 0) {
+                                std::map<uint256, CBlockIndex*>::iterator mi = mapBlockIndex.find(it.second.hashBlock);
+                                bool inMain = (mi != mapBlockIndex.end() && mi->second && mi->second->IsInMainChain());
+                                if (!inMain) it.second.hashBlock = 0;
+                            }
+                        }
+                    }
+
+                }
+                {
+                    LOCK(cs_spvheaders);
+                    if (pindex->nHeight > 0)
+                        mapSPVHeadersByHeight[pindex->nHeight] = pindex->GetBlockHeader();
+                }
+            }
+        }
+
+        // Matched txs are sent by peer as separate "tx" messages; wallet will process them.
+        {
+            LOCK(cs_spvtx);
+            for (size_t i=0;i<vMatch.size();i++)
+                mapSPVTxBlock[vMatch[i]] = hash;
+        }
+        if (pwalletMain) {
+            LOCK(pwalletMain->cs_wallet);
+            for (size_t i=0;i<vMatch.size() && i<vnIndex.size(); i++) {
+                auto it = pwalletMain->mapWallet.find(vMatch[i]);
+                if (it == pwalletMain->mapWallet.end()) continue;
+                it->second.hashBlock = hash;
+                if (it->second.nIndex < 0) it->second.nIndex = (int)vnIndex[i];
+                if (it->second.vMerkleBranch.empty()) {
+                    std::vector<uint256> branch;
+                    uint256 root2 = merkle.txn.ExtractBranch(vnIndex[i], branch);
+                    if (root2 == merkle.header.hashMerkleRoot && !branch.empty())
+                        it->second.vMerkleBranch = branch;
+                }
+                it->second.fMerkleVerified = false;
+            }
+        }
+        if (pwalletMain)
+        {
+            LOCK(pwalletMain->cs_wallet);
+            for (const uint256& txh : vMatch)
+            {
+                std::map<uint256, CWalletTx>::iterator itw = pwalletMain->mapWallet.find(txh);
+                if (itw != pwalletMain->mapWallet.end())
+                    itw->second.hashBlock = hash;
+            }
+        }
+        nSPVMerkle++;
+        strSPVStatus = "merkleblock";
+        if ((nSPVMerkle % 2000) == 0)
+            printf("SPV: merkleblock best=%d hdrMap=%zu\n", (int)nBestHeight, (size_t)mapSPVHeadersByHeight.size());
+        if ((nSPVMerkle % 200) == 0)
+            SaveSPVHeaders(false);
+        fSPVHeadersDirty = true;
+        if (fSPV && (nSPVMerkle % 100 == 0)) {
+            CBlockIndex* pStart = pindexBest ? pindexBest : pindexGenesisBlock;
+            if (pStart) pfrom->PushGetBlocks(pStart, uint256(0));
+        }
+        if (fDebugNet)
+            printf("SPV: merkleblock %s matched=%" PRIszu "\n", hash.ToString().c_str(), vMatch.size());
+      } catch (std::exception& e) {
+        strSPVStatus = std::string("merkle err: ") + e.what();
+        printf("SPV: merkleblock handler exception: %s\n", e.what());
+      } catch (...) {
+        strSPVStatus = "merkle err";
+        printf("SPV: merkleblock handler unknown exception\n");
+      }
+    }
 
     else if (strCommand == "getaddr")
     {
