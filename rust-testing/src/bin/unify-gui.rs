@@ -10,7 +10,7 @@ use unify_rust_testing::serialize::{
     CLIENT_VERSION, POW_CLIENT_VERSION, POW_PROTOCOL_VERSION, PROTOCOL_VERSION,
 };
 use unify_rust_testing::wallet::{default_wallet_path, load_wallet, WalletFile};
-use unify_rust_testing::rpc::{fetch_status, fetch_transactions, get_new_address, get_staking_info, list_receive_addresses, send_to_address, NodeStatus, TxEntry};
+use unify_rust_testing::rpc::{fetch_status, fetch_transactions, get_new_address, get_staking_info, get_wallet_info, import_privkey, list_receive_addresses, send_to_address, NodeStatus, TxEntry};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tab {
@@ -385,46 +385,42 @@ impl UnifyGui {
                 }
             }
         });
-        card(ui, "Local imported premine keys (legacy/local)", |ui| {
-            if self.wallet.keys.is_empty() {
-                ui.label(egui::RichText::new("No local premine keys imported.").color(MUTED));
-            } else {
-                for k in &self.wallet.keys {
-                    ui.separator();
-                    kv(ui, "Label", &k.label);
-                    ui.horizontal(|ui| { ui.label(egui::RichText::new("Address").color(MUTED)); ui.monospace(&k.address); });
-                }
-            }
-        });
+
     }
 
     fn settings(&mut self, ui: &mut egui::Ui) {
         ui.heading(egui::RichText::new("Settings").size(28.0).strong());
         ui.label(egui::RichText::new("Wallet and chain details").color(MUTED));
         ui.add_space(16.0);
-        card(ui, "Wallet", |ui| {
-            kv(ui, "Wallet file", &self.wallet_path);
-            kv(ui, "Keys loaded", &self.wallet.keys.len().to_string());
-            if ui.button("Reload wallet file").clicked() {
-                if let Ok(w) = load_wallet(std::path::Path::new(&self.wallet_path)) { self.wallet = w; self.import_status = "Reloaded.".into(); }
+        card(ui, "Node wallet (wallet.dat)", |ui| {
+            ui.label(egui::RichText::new("The Rust GUI uses the C++ node wallet via RPC.").color(MUTED).small());
+            kv(ui, "RPC", &format!("{}:{}", self.rpc_host, self.rpc_port));
+            if ui.button("Refresh wallet info").clicked() {
+                if let Ok(port) = self.rpc_port.trim().parse::<u16>() {
+                    match get_wallet_info(self.rpc_host.trim(), port, self.rpc_user.trim(), &self.rpc_pass) {
+                        Ok(v) => {
+                            let bal = v.get("balance").and_then(|x| x.as_f64()).unwrap_or(0.0);
+                            let unlocked = !v.get("locked").and_then(|x| x.as_bool()).unwrap_or(false);
+                            let encrypted = v.get("encrypted").and_then(|x| x.as_bool()).unwrap_or(false);
+                            self.import_status = format!("balance={:.8} encrypted={} unlocked={}", bal, encrypted, unlocked);
+                        }
+                        Err(e) => { self.import_status = format!("Error: {}", e); }
+                    }
+                }
             }
         });
 
-        card(ui, "Import private key (local wallet file)", |ui| {
-            ui.label(egui::RichText::new("Hex or WIF. Saved locally to wallet.json.").color(MUTED).small());
+        card(ui, "Import private key into node wallet.dat", |ui| {
+            ui.label(egui::RichText::new("Imports via RPC (importprivkey). Key is sent to local node RPC only.").color(MUTED).small());
             ui.horizontal(|ui| { ui.label("Label"); ui.add(egui::TextEdit::singleline(&mut self.import_label).desired_width(180.0)); });
             ui.horizontal(|ui| { ui.label("Key"); ui.add(egui::TextEdit::singleline(&mut self.import_key).password(true).desired_width(420.0)); });
-            if ui.button("Import & Save").clicked() {
-                let label = if self.import_label.trim().is_empty() { "imported-key".to_string() } else { self.import_label.trim().to_string() };
-                match unify_rust_testing::wallet::import_key_auto(&mut self.wallet, &label, &self.import_key) {
-                    Ok(addr) => {
-                        let path = std::path::Path::new(&self.wallet_path);
-                        match unify_rust_testing::wallet::save_wallet(path, &self.wallet) {
-                            Ok(()) => { self.import_status = format!("Imported {}", addr); self.import_key.clear(); }
-                            Err(e) => { self.import_status = format!("Imported but save failed: {}", e); }
-                        }
+            if ui.button("Import to node wallet").clicked() {
+                let label = if self.import_label.trim().is_empty() { "imported".to_string() } else { self.import_label.trim().to_string() };
+                if let Ok(port) = self.rpc_port.trim().parse::<u16>() {
+                    match import_privkey(self.rpc_host.trim(), port, self.rpc_user.trim(), &self.rpc_pass, self.import_key.trim(), &label, false) {
+                        Ok(msg) => { self.import_status = msg; self.import_key.clear(); }
+                        Err(e) => { self.import_status = format!("Import failed: {}", e); }
                     }
-                    Err(e) => { self.import_status = format!("Import failed: {}", e); }
                 }
             }
             if !self.import_status.is_empty() {

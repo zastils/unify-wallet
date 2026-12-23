@@ -139,3 +139,15 @@ pub fn list_receive_addresses(host: &str, port: u16, user: &str, pass: &str) -> 
     let arr = v.get("result").and_then(|r| r.as_array()).cloned().unwrap_or_default();
     Ok(arr.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
 }
+
+pub fn import_privkey(host: &str, port: u16, user: &str, pass: &str, key: &str, label: &str, rescan: bool) -> Result<String, String> {
+    let body = format!("{{\"jsonrpc\":\"1.0\",\"id\":\"gui\",\"method\":\"importprivkey\",\"params\":[\"{}\",\"{}\",{}]}}", key.replace('"',""), label.replace('"',""), if rescan {"true"} else {"false"});
+    let resp = http_post_jsonrpc(host, port, user, pass, &body)?;
+    let v: serde_json::Value = serde_json::from_str(resp.trim()).map_err(|e| format!("{}: {}", e, resp.chars().take(120).collect::<String>()))?;
+    if let Some(err) = v.get("error") { if !err.is_null() { return Err(err.to_string()); } }
+    Ok("Imported to node wallet (wallet.dat)".to_string())
+}
+
+pub fn get_wallet_info(host: &str, port: u16, user: &str, pass: &str) -> Result<serde_json::Value, String> {
+    rpc_call(host, port, user, pass, "getinfo")
+}
