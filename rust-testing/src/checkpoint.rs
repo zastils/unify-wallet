@@ -3,24 +3,16 @@
 
 use crate::serialize::Hash32;
 
-pub const GENESIS_HASH: &str = "943dc625657143761f0f01dbf08c45a02260fc4089a27b20de3e42ae8a49154f";
+pub const GENESIS_HASH: &str = "f6998a4afd790e2758a26a12bdbd89dbdb5d904c7941549c1e67ad9bc3c98ee7";
 
 pub const HARD_CHECKPOINTS: &[(i32, &str)] = &[
     (
         0,
-        "943dc625657143761f0f01dbf08c45a02260fc4089a27b20de3e42ae8a49154f",
-    ),
-    (
-        5000,
-        "bdb71c293421c5546c28d23780f1e8ea153876424fc4534ee23b03c96c25b4fd",
-    ),
-    (
-        10750,
-        "666cf55f45d47776862bd958963f46923274562176d7009a33eb6a26e60e2320",
+        "f6998a4afd790e2758a26a12bdbd89dbdb5d904c7941549c1e67ad9bc3c98ee7",
     ),
 ];
 
-pub const STAKE_MODIFIER_CHECKPOINTS: &[(i32, u64)] = &[(0, 0x0000_0000_0e00_670b)];
+pub const STAKE_MODIFIER_CHECKPOINTS: &[(i32, u64)] = &[];
 
 pub fn genesis_hash() -> Hash32 {
     Hash32::from_display_hex(GENESIS_HASH).unwrap()
@@ -65,15 +57,15 @@ pub struct CheckpointData {
 }
 pub const CHECKPOINT_DATA_MAINNET: CheckpointData = CheckpointData {
     map_checkpoints: HARD_CHECKPOINTS,
-    n_time_last_checkpoint: 1_497_449_710,
-    n_transactions_last_checkpoint: 22_050,
-    f_transactions_per_day: 120.0,
+    n_time_last_checkpoint: 1_776_528_000,
+    n_transactions_last_checkpoint: 1,
+    f_transactions_per_day: 1440.0,
 };
 pub const CHECKPOINT_DATA_TESTNET: CheckpointData = CheckpointData {
     map_checkpoints: &[(0, GENESIS_HASH)],
-    n_time_last_checkpoint: 1_497_449_710,
+    n_time_last_checkpoint: 1_776_528_000,
     n_transactions_last_checkpoint: 0,
-    f_transactions_per_day: 120.0,
+    f_transactions_per_day: 1440.0,
 };
 /// Original `Checkpoints()` (`fTestNet` selects testnet data).
 pub fn checkpoint_data(f_test_net: bool) -> CheckpointData {

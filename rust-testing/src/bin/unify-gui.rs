@@ -12,6 +12,7 @@ use unify_rust_testing::difficulty::proof_of_work_limit_compact;
 use unify_rust_testing::serialize::{
     CLIENT_VERSION, POW_CLIENT_VERSION, POW_PROTOCOL_VERSION, PROTOCOL_VERSION,
 };
+use unify_rust_testing::wallet::{default_wallet_path, load_wallet, WalletFile};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tab {
@@ -28,10 +29,17 @@ struct UnifyGui {
     encoded: Option<String>,
     address_input: String,
     decoded: Option<String>,
+    wallet: WalletFile,
+    wallet_path: String,
+    import_label: String,
+    import_key: String,
+    import_status: String,
 }
 
 impl Default for UnifyGui {
     fn default() -> Self {
+        let path = default_wallet_path();
+        let wallet = load_wallet(&path).unwrap_or_default();
         Self {
             logo: None,
             tab: Tab::Overview,
@@ -39,6 +47,11 @@ impl Default for UnifyGui {
             encoded: None,
             address_input: String::new(),
             decoded: None,
+            wallet,
+            wallet_path: path.display().to_string(),
+            import_label: String::new(),
+            import_key: String::new(),
+            import_status: String::new(),
         }
     }
 }
@@ -80,23 +93,23 @@ impl UnifyGui {
     fn overview(&mut self, ui: &mut egui::Ui) {
         ui.heading(egui::RichText::new("Overview").size(26.0).strong());
         ui.label(
-            egui::RichText::new("Unify Rust testing port — read-only dashboard over library data.")
+            egui::RichText::new("UNIFY Rust wallet (WIP) — own genesis chain, premine keys loaded locally.")
                 .color(MUTED),
         );
         ui.add_space(16.0);
 
+        let premine_total: u64 = self.wallet.keys.iter().map(|k| unify_rust_testing::own_genesis::premine_for_address(&k.address)).sum();
+        let bal = format!("{:.2} UNIFY", premine_total as f64 / 100_000_000.0);
         ui.columns(4, |cols| {
-            for (i, (label, value)) in [
-                ("Balance", "0.00 UNIFY"),
-                ("Stake", "0.00 UNIFY"),
-                ("Unconfirmed", "0.00 UNIFY"),
-                ("Total", "0.00 UNIFY"),
-            ]
-            .iter()
-            .enumerate()
-            {
+            let vals = [
+                ("Balance", bal.clone()),
+                ("Stake", "0.00 UNIFY".to_string()),
+                ("Unconfirmed", "0.00 UNIFY".to_string()),
+                ("Total", bal.clone()),
+            ];
+            for (i, (label, value)) in vals.iter().enumerate() {
                 card(&mut cols[i], label, |ui| {
-                    ui.label(egui::RichText::new(*value).size(20.0).strong());
+                    ui.label(egui::RichText::new(value.clone()).size(20.0).strong());
                 });
             }
         });
@@ -111,6 +124,60 @@ impl UnifyGui {
                 "Genesis hash",
                 &format!("{}...{}", &gh[..16], &gh[gh.len() - 8..]),
             );
+        });
+
+        card(ui, "Premine Wallet (local)", |ui| {
+            ui.horizontal(|ui| {
+                kv(ui, "Wallet file", &self.wallet_path);
+                if ui.button("Reload").clicked() {
+                    if let Ok(w) = load_wallet(std::path::Path::new(&self.wallet_path)) { self.wallet = w; self.import_status = "Reloaded.".into(); }
+                }
+            });
+            if self.wallet.keys.is_empty() {
+                ui.label(egui::RichText::new("No keys imported.").color(MUTED));
+            } else {
+                let mut total: u64 = 0;
+                for k in &self.wallet.keys {
+                    let amount = unify_rust_testing::own_genesis::premine_for_address(&k.address);
+                    total += amount;
+                    ui.separator();
+                    kv(ui, "Label", &k.label);
+                    kv(ui, "Address", &k.address);
+                    kv(ui, "Genesis premine", &format!("{} UNIFY", amount as f64 / 100_000_000.0));
+                }
+                ui.add_space(6.0);
+                kv(ui, "Total premine (loaded keys)", &format!("{} UNIFY", total as f64 / 100_000_000.0));
+                ui.label(egui::RichText::new("Balances shown from the new UNIFY genesis premine outputs (local). Chain sync/spend not implemented yet.").color(MUTED).small());
+            }
+
+            ui.add_space(10.0);
+            ui.separator();
+            ui.add_space(8.0);
+            ui.label(egui::RichText::new("Import private key (hex or WIF)").strong());
+            ui.horizontal(|ui| {
+                ui.label("Label");
+                ui.add(egui::TextEdit::singleline(&mut self.import_label).desired_width(180.0));
+            });
+            ui.horizontal(|ui| {
+                ui.label("Key");
+                ui.add(egui::TextEdit::singleline(&mut self.import_key).password(true).desired_width(420.0));
+            });
+            if ui.button("Import & Save").clicked() {
+                let label = if self.import_label.trim().is_empty() { "imported-key".to_string() } else { self.import_label.trim().to_string() };
+                match unify_rust_testing::wallet::import_key_auto(&mut self.wallet, &label, &self.import_key) {
+                    Ok(addr) => {
+                        let path = std::path::Path::new(&self.wallet_path);
+                        match unify_rust_testing::wallet::save_wallet(path, &self.wallet) {
+                            Ok(()) => { self.import_status = format!("Imported {}", addr); self.import_key.clear(); }
+                            Err(e) => { self.import_status = format!("Imported but save failed: {}", e); }
+                        }
+                    }
+                    Err(e) => { self.import_status = format!("Import failed: {}", e); }
+                }
+            }
+            if !self.import_status.is_empty() {
+                ui.label(egui::RichText::new(&self.import_status).color(MUTED).small());
+            }
         });
 
         card(ui, "Protocol", |ui| {
@@ -215,8 +282,8 @@ impl UnifyGui {
             ui.label(
                 "Incomplete differential-testing port of the original Unify 1.3.0.5 codebase.",
             );
-            ui.label("Not a wallet, not consensus-compatible, no networking, signing-for-spend, or chain sync.");
-            ui.label("Original Unify remains unmodified. For the runnable wallet, use the original C++ Qt build (../unify-app).");
+            ui.label("UNIFY Rust wallet (WIP). Own-genesis chain. Local premine keys loaded; networking/signing/sync still TODO.");
+            ui.label("Original Unify C++ wallet remains available in ../unify-app.");
         });
     }
 }
@@ -308,7 +375,7 @@ impl eframe::App for UnifyGui {
                 }
                 ui.add_space(16.0);
                 ui.label(
-                    egui::RichText::new("Testing port —\nnot a wallet")
+                    egui::RichText::new("UNIFY Rust\nWallet (WIP)")
                         .color(MUTED)
                         .small(),
                 );
