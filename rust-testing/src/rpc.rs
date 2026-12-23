@@ -62,6 +62,16 @@ fn rpc_call(host: &str, port: u16, user: &str, pass: &str, method: &str) -> Resu
     Ok(v.get("result").cloned().unwrap_or(serde_json::Value::Null))
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct TxEntry {
+    pub category: String,
+    pub amount: f64,
+    pub address: String,
+    pub confirmations: i64,
+    pub txid: String,
+    pub time: i64,
+}
+
 pub fn fetch_status(host: &str, port: u16, user: &str, pass: &str) -> NodeStatus {
     let mut st = NodeStatus::default();
     match rpc_call(host, port, user, pass, "getblockcount") {
@@ -79,4 +89,32 @@ pub fn fetch_status(host: &str, port: u16, user: &str, pass: &str) -> NodeStatus
         st.unconfirmed = v.get("unconfirmedbalance").and_then(|x| x.as_f64()).or_else(|| v.get("newmint").and_then(|x| x.as_f64())).unwrap_or(0.0);
     }
     st
+}
+
+pub fn fetch_transactions(host: &str, port: u16, user: &str, pass: &str, count: usize) -> Result<Vec<TxEntry>, String> {
+    let body = format!("{{\"jsonrpc\":\"1.0\",\"id\":\"gui\",\"method\":\"listtransactions\",\"params\":[\"*\",{}]}}", count);
+    let resp = http_post_jsonrpc(host, port, user, pass, &body)?;
+    let v: serde_json::Value = serde_json::from_str(resp.trim()).map_err(|e| format!("{}: {}", e, resp.chars().take(120).collect::<String>()))?;
+    if let Some(err) = v.get("error") { if !err.is_null() { return Err(err.to_string()); } }
+    let arr = v.get("result").and_then(|r| r.as_array()).cloned().unwrap_or_default();
+    let mut out = Vec::new();
+    for t in arr.iter().rev() {
+        out.push(TxEntry {
+            category: t.get("category").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+            amount: t.get("amount").and_then(|x| x.as_f64()).unwrap_or(0.0),
+            address: t.get("address").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+            confirmations: t.get("confirmations").and_then(|x| x.as_i64()).unwrap_or(0),
+            txid: t.get("txid").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+            time: t.get("time").and_then(|x| x.as_i64()).unwrap_or(0),
+        });
+    }
+    Ok(out)
+}
+
+pub fn send_to_address(host: &str, port: u16, user: &str, pass: &str, address: &str, amount: f64) -> Result<String, String> {
+    let body = format!("{{\"jsonrpc\":\"1.0\",\"id\":\"gui\",\"method\":\"sendtoaddress\",\"params\":[\"{}\",{}]}}", address.replace('"',""), amount);
+    let resp = http_post_jsonrpc(host, port, user, pass, &body)?;
+    let v: serde_json::Value = serde_json::from_str(resp.trim()).map_err(|e| format!("{}: {}", e, resp.chars().take(120).collect::<String>()))?;
+    if let Some(err) = v.get("error") { if !err.is_null() { return Err(err.to_string()); } }
+    Ok(v.get("result").and_then(|x| x.as_str()).unwrap_or("").to_string())
 }

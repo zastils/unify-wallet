@@ -13,12 +13,14 @@ use unify_rust_testing::serialize::{
     CLIENT_VERSION, POW_CLIENT_VERSION, POW_PROTOCOL_VERSION, PROTOCOL_VERSION,
 };
 use unify_rust_testing::wallet::{default_wallet_path, load_wallet, WalletFile};
-use unify_rust_testing::rpc::{fetch_status, NodeStatus};
+use unify_rust_testing::rpc::{fetch_status, fetch_transactions, send_to_address, NodeStatus, TxEntry};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tab {
     Overview,
+    Send,
     Receive,
+    Transactions,
     Network,
     Settings,
 }
@@ -40,6 +42,11 @@ struct UnifyGui {
     rpc_user: String,
     rpc_pass: String,
     node_status: NodeStatus,
+    send_address: String,
+    send_amount: String,
+    send_status: String,
+    txs: Vec<TxEntry>,
+    tx_status: String,
 }
 
 impl Default for UnifyGui {
@@ -63,6 +70,11 @@ impl Default for UnifyGui {
             rpc_user: "unifyrpc".to_string(),
             rpc_pass: "localpass".to_string(),
             node_status: NodeStatus::default(),
+            send_address: String::new(),
+            send_amount: String::new(),
+            send_status: String::new(),
+            txs: Vec::new(),
+            tx_status: String::new(),
         };
         g.refresh_node_status();
         g
@@ -274,6 +286,74 @@ impl UnifyGui {
         });
     }
 
+    fn send_page(&mut self, ui: &mut egui::Ui) {
+        ui.heading(egui::RichText::new("Send").size(28.0).strong());
+        ui.label(egui::RichText::new("Send UNIFY to an address").color(MUTED));
+        ui.add_space(16.0);
+        card(ui, "Send UNIFY", |ui| {
+            ui.label("Address");
+            ui.add(egui::TextEdit::singleline(&mut self.send_address).desired_width(420.0));
+            ui.add_space(8.0);
+            ui.label("Amount (UNIFY)");
+            ui.add(egui::TextEdit::singleline(&mut self.send_amount).desired_width(180.0));
+            ui.add_space(10.0);
+            if ui.button("Send").clicked() {
+                if let Ok(port) = self.rpc_port.trim().parse::<u16>() {
+                    match self.send_amount.trim().parse::<f64>() {
+                        Ok(amount) => match send_to_address(self.rpc_host.trim(), port, self.rpc_user.trim(), &self.rpc_pass, self.send_address.trim(), amount) {
+                            Ok(txid) => { self.send_status = format!("Sent: {}", txid); self.send_amount.clear(); }
+                            Err(e) => { self.send_status = format!("Error: {}", e); }
+                        },
+                        Err(_) => { self.send_status = "Invalid amount".into(); }
+                    }
+                } else {
+                    self.send_status = "Invalid RPC port".into();
+                }
+            }
+            if !self.send_status.is_empty() {
+                ui.add_space(8.0);
+                ui.label(egui::RichText::new(&self.send_status).color(MUTED));
+            }
+        });
+    }
+
+    fn transactions_page(&mut self, ui: &mut egui::Ui) {
+        ui.heading(egui::RichText::new("Transactions").size(28.0).strong());
+        ui.label(egui::RichText::new("Recent wallet activity").color(MUTED));
+        ui.add_space(16.0);
+        card(ui, "Recent transactions", |ui| {
+            if ui.button("Refresh").clicked() {
+                if let Ok(port) = self.rpc_port.trim().parse::<u16>() {
+                    match fetch_transactions(self.rpc_host.trim(), port, self.rpc_user.trim(), &self.rpc_pass, 20) {
+                        Ok(txs) => { self.txs = txs; self.tx_status.clear(); }
+                        Err(e) => { self.tx_status = format!("Error: {}", e); }
+                    }
+                }
+            }
+            if !self.tx_status.is_empty() {
+                ui.label(egui::RichText::new(&self.tx_status).color(MUTED));
+            }
+            ui.add_space(8.0);
+            if self.txs.is_empty() {
+                ui.label(egui::RichText::new("No transactions loaded. Click Refresh.").color(MUTED));
+            } else {
+                for tx in &self.txs {
+                    ui.separator();
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new(&tx.category).strong());
+                        ui.label(format!("{:+.8} UNIFY", tx.amount));
+                        ui.label(egui::RichText::new(format!("{} conf", tx.confirmations)).color(MUTED));
+                    });
+                    if !tx.address.is_empty() {
+                        ui.label(egui::RichText::new(&tx.address).small().color(MUTED));
+                    }
+                    let short = if tx.txid.len() > 16 { format!("{}...", &tx.txid[..16]) } else { tx.txid.clone() };
+                    ui.label(egui::RichText::new(short).small().color(MUTED));
+                }
+            }
+        });
+    }
+
     fn receive(&mut self, ui: &mut egui::Ui) {
         ui.heading(egui::RichText::new("Receive").size(28.0).strong());
         ui.label(egui::RichText::new("Your wallet addresses").color(MUTED));
@@ -470,7 +550,9 @@ impl eframe::App for UnifyGui {
 
         egui::CentralPanel::default().show(ctx, |ui| match self.tab {
             Tab::Overview => self.overview(ui),
+            Tab::Send => self.send_page(ui),
             Tab::Receive => self.receive(ui),
+            Tab::Transactions => self.transactions_page(ui),
             Tab::Network => self.network(ui),
             Tab::Settings => self.settings(ui),
         });
