@@ -13,6 +13,30 @@ This repo now includes:
 - **Full desktop wallet** (Qt Widgets) — Linux AppImage + Windows installer/zip
 - **Lite SPV wallet** (no full chain download, no staking) — Android APK (Kotlin/Compose), Linux AppImage/tarball, Windows installer/zip (Qt6/QML)
 
+## New-genesis UNIFY (WIP, Rust-first desktop)
+
+This branch also contains the new **UNIFY own-genesis** chain work (separate from the old Unify chain):
+
+- Rust desktop wallet GUI: `rust-testing/` (`unify-gui`, egui/eframe)
+- C++ node/daemon used as current network backend (PoW bootstrap then PoS)
+- Chain params: [`rust-testing/CHAIN-PARAMS.md`](rust-testing/CHAIN-PARAMS.md)
+- Old-UNIFY claim process: [`rust-testing/CLAIM-OLD-UNIFY.md`](rust-testing/CLAIM-OLD-UNIFY.md)
+
+### Run (dev)
+
+Node (C++ backend, built from `unirust` fork source):
+```bash
+./unifyd -datadir=<datadir> -conf=<datadir>/unify.conf
+```
+
+Rust GUI:
+```bash
+cd rust-testing
+cargo run --bin unify-gui
+```
+
+Default GUI RPC target is `127.0.0.1:28455` (editable in Network tab). Mainnet P2P is `28444` / RPC `28445` (see chain params).
+
 ![Modern Qt wallet on the Overview page](screenshots/qt-loaded.png)
 
 ## Downloads
