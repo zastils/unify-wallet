@@ -13,6 +13,7 @@ use unify_rust_testing::serialize::{
     CLIENT_VERSION, POW_CLIENT_VERSION, POW_PROTOCOL_VERSION, PROTOCOL_VERSION,
 };
 use unify_rust_testing::wallet::{default_wallet_path, load_wallet, WalletFile};
+use unify_rust_testing::rpc::{fetch_status, NodeStatus};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tab {
@@ -34,13 +35,18 @@ struct UnifyGui {
     import_label: String,
     import_key: String,
     import_status: String,
+    rpc_host: String,
+    rpc_port: String,
+    rpc_user: String,
+    rpc_pass: String,
+    node_status: NodeStatus,
 }
 
 impl Default for UnifyGui {
     fn default() -> Self {
         let path = default_wallet_path();
         let wallet = load_wallet(&path).unwrap_or_default();
-        Self {
+        let mut g = Self {
             logo: None,
             tab: Tab::Overview,
             hash160_hex: "0000000000000000000000000000000000000000".to_string(),
@@ -52,6 +58,23 @@ impl Default for UnifyGui {
             import_label: String::new(),
             import_key: String::new(),
             import_status: String::new(),
+            rpc_host: "127.0.0.1".to_string(),
+            rpc_port: "28455".to_string(),
+            rpc_user: "unifyrpc".to_string(),
+            rpc_pass: "localpass".to_string(),
+            node_status: NodeStatus::default(),
+        };
+        g.refresh_node_status();
+        g
+    }
+}
+
+impl UnifyGui {
+    fn refresh_node_status(&mut self) {
+        if let Ok(port) = self.rpc_port.trim().parse::<u16>() {
+            self.node_status = fetch_status(self.rpc_host.trim(), port, self.rpc_user.trim(), &self.rpc_pass);
+        } else {
+            self.node_status = NodeStatus { ok: false, error: "bad RPC port".into(), ..Default::default() };
         }
     }
 }
@@ -114,10 +137,27 @@ impl UnifyGui {
             }
         });
 
-        card(ui, "Network", |ui| {
-            kv(ui, "Status", "Out of sync (testing port, no networking)");
-            kv(ui, "Connections", "0");
-            kv(ui, "Blocks", "0");
+        card(ui, "Network (RPC)", |ui| {
+            ui.horizontal(|ui| {
+                ui.label("Host"); ui.add(egui::TextEdit::singleline(&mut self.rpc_host).desired_width(120.0));
+                ui.label("Port"); ui.add(egui::TextEdit::singleline(&mut self.rpc_port).desired_width(70.0));
+                ui.label("User"); ui.add(egui::TextEdit::singleline(&mut self.rpc_user).desired_width(90.0));
+                ui.label("Pass"); ui.add(egui::TextEdit::singleline(&mut self.rpc_pass).password(true).desired_width(90.0));
+                if ui.button("Refresh").clicked() { self.refresh_node_status(); }
+            });
+            ui.add_space(6.0);
+            if self.node_status.ok {
+                kv(ui, "Status", "Connected to node RPC");
+                kv(ui, "Connections", &self.node_status.connections.to_string());
+                kv(ui, "Blocks", &self.node_status.blocks.to_string());
+            } else {
+                kv(ui, "Status", "RPC not connected");
+                kv(ui, "Connections", "0");
+                kv(ui, "Blocks", "0");
+                if !self.node_status.error.is_empty() {
+                    ui.label(egui::RichText::new(&format!("RPC error: {}", self.node_status.error)).color(MUTED).small());
+                }
+            }
             let gh = genesis_hash().to_string();
             kv(
                 ui,

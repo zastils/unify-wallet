@@ -38,8 +38,8 @@ fn main() {
             sequence: u32::MAX,
         }],
         vout: vec![
-            TxOut { value: 420_000 * COIN, script_pub_key: p2pkh("62991369afe2f5fff740b52fae2856425c5b0169") }, // 2% owner
-            TxOut { value: 1_680_000 * COIN, script_pub_key: p2pkh("08dcd02ad4f6c018740e4f12230aa09486285cb8") }, // 8% rewards/giveaway
+            TxOut { value: 420_000 * COIN, script_pub_key: p2pkh("55ac8c8b552b539e5eca96ead576f12c32525d62") }, // 2% owner
+            TxOut { value: 1_680_000 * COIN, script_pub_key: p2pkh("bd58e5e71430412d158cb8ad08c39bc44893d15d") }, // 8% rewards/giveaway
         ],
         lock_time: 0,
         time: 1_776_528_000, // 2026-12-23 00:00:00 UTC
