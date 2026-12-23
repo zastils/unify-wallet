@@ -13,7 +13,7 @@ use unify_rust_testing::serialize::{
     CLIENT_VERSION, POW_CLIENT_VERSION, POW_PROTOCOL_VERSION, PROTOCOL_VERSION,
 };
 use unify_rust_testing::wallet::{default_wallet_path, load_wallet, WalletFile};
-use unify_rust_testing::rpc::{fetch_status, fetch_transactions, send_to_address, NodeStatus, TxEntry};
+use unify_rust_testing::rpc::{fetch_status, fetch_transactions, get_new_address, get_staking_info, list_receive_addresses, send_to_address, NodeStatus, TxEntry};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tab {
@@ -47,6 +47,9 @@ struct UnifyGui {
     send_status: String,
     txs: Vec<TxEntry>,
     tx_status: String,
+    receive_addresses: Vec<String>,
+    receive_status: String,
+    staking_status: String,
 }
 
 impl Default for UnifyGui {
@@ -75,6 +78,9 @@ impl Default for UnifyGui {
             send_status: String::new(),
             txs: Vec::new(),
             tx_status: String::new(),
+            receive_addresses: Vec::new(),
+            receive_status: String::new(),
+            staking_status: String::new(),
         };
         g.refresh_node_status();
         g
@@ -259,6 +265,28 @@ impl UnifyGui {
             kv(ui, "Genesis hash", &format!("{}...{}", &gh[..16], &gh[gh.len() - 8..]));
         });
 
+        card(ui, "Staking", |ui| {
+            if ui.button("Refresh staking").clicked() {
+                if let Ok(port) = self.rpc_port.trim().parse::<u16>() {
+                    match get_staking_info(self.rpc_host.trim(), port, self.rpc_user.trim(), &self.rpc_pass) {
+                        Ok(v) => {
+                            let enabled = v.get("enabled").and_then(|x| x.as_bool()).unwrap_or(false);
+                            let staking = v.get("staking").and_then(|x| x.as_bool()).unwrap_or(false);
+                            let weight = v.get("weight").and_then(|x| x.as_i64()).unwrap_or(0);
+                            let net = v.get("netstakeweight").and_then(|x| x.as_i64()).unwrap_or(0);
+                            self.staking_status = format!("enabled={} staking={} weight={} netstakeweight={}", enabled, staking, weight, net);
+                        }
+                        Err(e) => { self.staking_status = format!("Error: {}", e); }
+                    }
+                }
+            }
+            if !self.staking_status.is_empty() {
+                ui.label(egui::RichText::new(&self.staking_status).color(MUTED));
+            } else {
+                ui.label(egui::RichText::new("Click Refresh staking (node RPC).").color(MUTED));
+            }
+        });
+
         ui.heading(
             egui::RichText::new("Blocks & Checkpoints")
                 .size(26.0)
@@ -356,68 +384,50 @@ impl UnifyGui {
 
     fn receive(&mut self, ui: &mut egui::Ui) {
         ui.heading(egui::RichText::new("Receive").size(28.0).strong());
-        ui.label(egui::RichText::new("Your wallet addresses").color(MUTED));
+        ui.label(egui::RichText::new("Node wallet receive addresses").color(MUTED));
         ui.add_space(16.0);
-        card(ui, "Imported addresses", |ui| {
+        card(ui, "Receive addresses", |ui| {
+            ui.horizontal(|ui| {
+                if ui.button("Refresh").clicked() {
+                    if let Ok(port) = self.rpc_port.trim().parse::<u16>() {
+                        match list_receive_addresses(self.rpc_host.trim(), port, self.rpc_user.trim(), &self.rpc_pass) {
+                            Ok(addrs) => { self.receive_addresses = addrs; self.receive_status.clear(); }
+                            Err(e) => { self.receive_status = format!("Error: {}", e); }
+                        }
+                    }
+                }
+                if ui.button("New address").clicked() {
+                    if let Ok(port) = self.rpc_port.trim().parse::<u16>() {
+                        match get_new_address(self.rpc_host.trim(), port, self.rpc_user.trim(), &self.rpc_pass, "") {
+                            Ok(a) => { self.receive_status = format!("New address: {}", a); let _ = list_receive_addresses(self.rpc_host.trim(), port, self.rpc_user.trim(), &self.rpc_pass).map(|addrs| self.receive_addresses = addrs); }
+                            Err(e) => { self.receive_status = format!("Error: {}", e); }
+                        }
+                    }
+                }
+            });
+            if !self.receive_status.is_empty() {
+                ui.add_space(6.0);
+                ui.label(egui::RichText::new(&self.receive_status).color(MUTED));
+            }
+            ui.add_space(8.0);
+            if self.receive_addresses.is_empty() {
+                ui.label(egui::RichText::new("No addresses loaded. Click Refresh (node RPC must be connected).").color(MUTED));
+            } else {
+                for a in &self.receive_addresses {
+                    ui.separator();
+                    ui.monospace(a);
+                }
+            }
+        });
+        card(ui, "Local imported premine keys (legacy/local)", |ui| {
             if self.wallet.keys.is_empty() {
-                ui.label(egui::RichText::new("No keys imported.").color(MUTED));
+                ui.label(egui::RichText::new("No local premine keys imported.").color(MUTED));
             } else {
                 for k in &self.wallet.keys {
                     ui.separator();
                     kv(ui, "Label", &k.label);
-                    ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new("Address").color(MUTED));
-                        ui.monospace(&k.address);
-                    });
+                    ui.horizontal(|ui| { ui.label(egui::RichText::new("Address").color(MUTED)); ui.monospace(&k.address); });
                 }
-            }
-        });
-
-        ui.heading(egui::RichText::new("Addresses").size(26.0).strong());
-        ui.label(
-            egui::RichText::new(
-                "Base58Check encoding (mainnet PUBKEY_ADDRESS=68 decimal version prefix).",
-            )
-            .color(MUTED),
-        );
-        ui.add_space(16.0);
-
-        card(ui, "Encode hash160 to address", |ui| {
-            ui.label("Hash160 (40 hex chars):");
-            ui.text_edit_singleline(&mut self.hash160_hex);
-            ui.add_space(6.0);
-            if ui.button("Encode").clicked() {
-                self.encoded = encode_hash160_hex(&self.hash160_hex);
-            }
-            if let Some(addr) = &self.encoded {
-                ui.label(egui::RichText::new(addr).monospace().color(ACCENT));
-            } else {
-                ui.label(
-                    egui::RichText::new("Enter a valid 40-char hex hash160, then Encode.")
-                        .color(MUTED),
-                );
-            }
-        });
-
-        card(ui, "Decode address to hash160", |ui| {
-            ui.label("Address:");
-            ui.text_edit_singleline(&mut self.address_input);
-            ui.add_space(6.0);
-            if ui.button("Decode").clicked() {
-                self.decoded = match decode_address(self.address_input.trim(), false) {
-                    Some((kind, hash)) => Some(format!(
-                        "{} {}",
-                        match kind {
-                            AddressKind::PubKey => "PUBKEY",
-                            AddressKind::Script => "SCRIPT",
-                        },
-                        hex_encode(&hash)
-                    )),
-                    None => Some("Invalid address for mainnet".to_string()),
-                };
-            }
-            if let Some(out) = &self.decoded {
-                ui.label(egui::RichText::new(out).monospace());
             }
         });
     }
