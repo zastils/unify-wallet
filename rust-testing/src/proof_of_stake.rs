@@ -2,7 +2,7 @@
 //! Full `ComputeNextStakeModifier`, kernel checks, coinbase checks, rewards,
 //! checkpoint signing, and chain validation are intentionally not claimed.
 
-pub const LAST_POW_BLOCK: i32 = 15_924;
+pub const LAST_POW_BLOCK: i32 = 10; // UNIFY new-genesis: PoW for first 10 blocks, PoS after
 pub const COINBASE_MATURITY: i32 = 1;
 pub const N_STAKE_MIN_AGE_SECONDS: i64 = 4 * 60 * 60; // Original nStakeMinAge
 pub const N_STAKE_MAX_AGE_SECONDS: i64 = 30 * 24 * 60 * 60; // Original nStakeMaxAge

@@ -41,9 +41,7 @@ namespace Checkpoints
     // + Contains no strange transactions
     static MapCheckpoints mapCheckpoints =
         boost::assign::map_list_of
-        (  0, 		uint256("0x943dc625657143761f0f01dbf08c45a02260fc4089a27b20de3e42ae8a49154f"))
-        (  5000, 	uint256("0xbdb71c293421c5546c28d23780f1e8ea153876424fc4534ee23b03c96c25b4fd"))
-        (  10750, 	uint256("0x666cf55f45d47776862bd958963f46923274562176d7009a33eb6a26e60e2320"))
+        (  0, 		uint256("0xf3c58749171a73f529bd686fe51c8937b559c75662d5738dd3bfe73190dca4a7"))
         ;
     static const CCheckpointData data = {
         &mapCheckpoints,
@@ -55,7 +53,7 @@ namespace Checkpoints
 
     static MapCheckpoints mapCheckpointsTestnet =
         boost::assign::map_list_of
-        (  0, uint256("0x943dc625657143761f0f01dbf08c45a02260fc4089a27b20de3e42ae8a49154f"))
+        (  0, uint256("0xf3c58749171a73f529bd686fe51c8937b559c75662d5738dd3bfe73190dca4a7"))
         ;
     static const CCheckpointData dataTestnet = {
         &mapCheckpointsTestnet,

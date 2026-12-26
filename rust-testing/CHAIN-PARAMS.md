@@ -1,50 +1,19 @@
-# UNIFY (new-genesis) chain parameters
+# UNIFY New-Genesis Chain Params (reset3)
 
-Status: **live / WIP bootstrap network** (new genesis, separate from old UNIFY chain).
+- Genesis hash: `4f7b4eb43f34adb0a8d88b364ae1ba547f5daafc7127d42a9e916a964b040460`
+- Genesis merkle root: `7d6506c1c6a47c7bb44b4b0c8a3532a39ad8273e0f1efc36b5652942cb97ca91`
+- Genesis tx hash: `7d6506c1c6a47c7bb44b4b0c8a3532a39ad8273e0f1efc36b5652942cb97ca91`
+- Genesis time: `1798220000`
+- Genesis bits: `0x1e0ffff0`
+- Genesis nonce: `558927`
+- Message: `UNIFY 2026-12-25 new-genesis premine-reset v3`
+- Premine: `2,100,000 UNIFY` (10%) to `VK9whJoXCo5xpr9Ybt8SNbuLjqyY7Dprvm`
+- Premine hash160: `5d2f858e1d3ae209979be9ee11d88de09e6adb24`
+- Premine private key saved locally: `~/.unify-rust/premine-newgen-key.json` (and `unify-wallet/rust-testing/premine-newgen-key.json`) — KEEP PRIVATE
+- `LAST_POW_BLOCK = 10` (PoW ends at block 10; PoS from block 11)
+- `COINBASE_MATURITY = 0` before switch (`COINBASE_MATURITY_NEW = 20` at/after `LAST_POW_BLOCK`)
 
-## Network
-
-- P2P port (mainnet): `28444`
-- RPC port (default): `28445`
-- Testnet P2P port: `38444`
-- Message magic (mainnet): `d2 55 1a 01`
-- Message magic (testnet): `c1 33 09 77`
-- Static seed node: `62.83.182.165:28444` (VPS)
-
-## Genesis (new chain)
-
-- Genesis hash: `04adc366dd4aecc2fff86b76745837785b7327f4f3b8f07159992558e7001d22`
-- Merkle root: `8967084d22ebe3a43c992deb79f48ec94c8c6786bb9fbd803789fcd1ae4fbd42`
-- Time: `1776528000`
-- Nonce: `1334023`
-- Bits: `0x1e0ffff0` (PoW scrypt)
-
-## Premine (10% / 2,100,000 UNIFY)
-
-- Total supply premine: `2,100,000 UNIFY` (10%)
-- Owner (2%, 420,000): `UVo26c3spyUH4gzhKkBzKNFPLRFJrHUMr8`
-- Rewards/giveaway (8%, 1,680,000): `UfFCAPLoU6ibqHaN7MCsyBDtJFc72AWpTv`
-- Premine keys are local-only (`~/.unify-genesis/owner.pem`, `~/.unify-genesis/rewards.pem`).
-
-## Consensus / bootstrap
-
-- PoW: scrypt (bootstrap)
-- `LAST_POW_BLOCK = 10` (PoW blocks 1-10, PoS from block 11+)
-- `COINBASE_MATURITY = 0` (current bootstrap setting; allows premine/genesis spendability)
-- Stake min age: `8 hours` (kernel bootstrap relaxes for early chain window)
-- Stake max age: `30 days`
-- Stake modifier bootstrap fallback: deterministic fallback for early chain window (`<= LAST_POW_BLOCK + 500`) when no stake modifier exists.
-
-## Running node (current VPS)
-
-- Host: `62.83.182.165`
-- Service: `unify-newgen.service`
-- Binary: `/root/unify-node-newgen/unifyd-newgen`
-- Datadir: `/root/unify-node-newgen/data`
-- Conf: `/root/unify-node-newgen/unify.conf`
-- RPC: `127.0.0.1:28445` (localhost only)
-
-## Notes
-
-- This is a **new-genesis chain**; old UNIFY balances do not transfer automatically. See `CLAIM-OLD-UNIFY.md`.
-- C++ node fork is the current network node; Rust GUI (`rust-testing`) is the desktop wallet UI (WIP).
+## Operational notes
+- Consolidation txs must use `nTime >=` max input coin time (fixes `CheckInputs` timestamp rejection in block assembly).
+- Miner must NOT downgrade v3 tx version in PoW blocks (breaks signatures).
+- Do not delete wallet.dat files; backup before any destructive action.

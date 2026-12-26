@@ -9,11 +9,11 @@ android {
     ndkVersion = "26.1.10909125"
 
     defaultConfig {
-        applicationId = "org.unify.wallet"
+        applicationId = "org.unify.wallet.v2"
         minSdk = 26
         targetSdk = 34
         versionCode = 2
-        versionName = "1.3.0.5-spv"
+        versionName = "2.0.0-newgen"
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild {
             cmake {

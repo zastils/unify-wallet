@@ -224,7 +224,7 @@ fun UnifyAppBody() {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp).fillMaxWidth()) {
                     Image(painter = painterResource(id = R.mipmap.ic_launcher), contentDescription = "Unify", modifier = Modifier.size(88.dp))
                     Spacer(Modifier.height(14.dp))
-                    Text("Unify Wallet", color = Text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Text("UnifyV2", color = Text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                     Text("SPV Lite", color = Gold, fontSize = 13.sp)
                     Spacer(Modifier.height(20.dp))
                     val msg = when {
@@ -1005,7 +1005,7 @@ fun NetworkScreen(blocks: String, connections: String, sync: String, load: Strin
         Spacer(Modifier.height(10.dp))
         SectionCard("About", "App info") {
             InfoRow("Version", "1.3.0.5-spv")
-            InfoRow("Wallet", "Unify SPV Lite")
+            InfoRow("Wallet", "UnifyV2 SPV Lite")
             InfoRow("Network", "Mainnet")
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Support", color = Muted, fontSize = 13.sp)

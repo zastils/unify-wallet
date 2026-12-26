@@ -3,12 +3,12 @@
 
 use crate::serialize::Hash32;
 
-pub const GENESIS_HASH: &str = "04adc366dd4aecc2fff86b76745837785b7327f4f3b8f07159992558e7001d22";
+pub const GENESIS_HASH: &str = "f3c58749171a73f529bd686fe51c8937b559c75662d5738dd3bfe73190dca4a7";
 
 pub const HARD_CHECKPOINTS: &[(i32, &str)] = &[
     (
         0,
-        "04adc366dd4aecc2fff86b76745837785b7327f4f3b8f07159992558e7001d22",
+        "f3c58749171a73f529bd686fe51c8937b559c75662d5738dd3bfe73190dca4a7",
     ),
 ];
 

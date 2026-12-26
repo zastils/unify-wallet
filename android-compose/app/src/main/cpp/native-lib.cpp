@@ -67,14 +67,15 @@ Java_org_unify_wallet_MainActivity_nativeStart(JNIEnv* env, jobject, jstring jda
             static char arg1[] = "-spv=1";
             static char arg2[] = "-listen=0";
             static char arg3[] = "-server=0";
-            static char arg4[] = "-printtoconsole=1";
-            static char* argv[] = {arg0,arg1,arg2,arg3,arg4};
-            int argc = 5;
+            static char arg4[] = "-connect=62.83.182.165:28444";
+            static char arg5[] = "-debug=1";
+            static char* argv[] = {arg0,arg1,arg2,arg3,arg4,arg5};
+            int argc = 6;
             ParseParameters(argc, argv);
             if (!dataDirStr.empty()) mapArgs["-datadir"] = dataDirStr;
             mapArgs["-spv"] = "1";
-            if (mapArgs.count("-connect") == 0 && mapArgs.count("-addnode") == 0)
-                mapArgs["-addnode"] = "62.83.182.165";
+            mapArgs["-debug"] = "1";
+            fDebug = true;
             ReadConfigFile(mapArgs, mapMultiArgs);
             if (!boost::filesystem::is_directory(GetDataDir(false)))
                 boost::filesystem::create_directories(GetDataDir(false));
@@ -120,7 +121,7 @@ Java_org_unify_wallet_MainActivity_nativeGetStatus(JNIEnv* env, jobject) {
         }
         if (!g_started.load()) sync = "stopped";
         else if (g_starting.load() && blocks <= 0) sync = "loading";
-        else if (fSPV && !fSPVHeadersLoaded) sync = "loading headers";
+        else if (fSPV && !fSPVHeadersLoaded && blocks <= 0) sync = "loading headers";
         else if (connections == 0) sync = "connecting";
         else sync = "ok";
     } catch (...) {}

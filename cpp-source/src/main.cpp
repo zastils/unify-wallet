@@ -48,8 +48,8 @@ CTxMemPool mempool;
 unsigned int nTransactionsUpdated = 0;
 
 map<uint256, CBlockIndex*> mapBlockIndex;
-uint256 hashGenesisBlock("0x943dc625657143761f0f01dbf08c45a02260fc4089a27b20de3e42ae8a49154f");
-uint256 hashGenesisBlockTestNet("0x943dc625657143761f0f01dbf08c45a02260fc4089a27b20de3e42ae8a49154f");
+uint256 hashGenesisBlock("0xf3c58749171a73f529bd686fe51c8937b559c75662d5738dd3bfe73190dca4a7");
+uint256 hashGenesisBlockTestNet("0xf3c58749171a73f529bd686fe51c8937b559c75662d5738dd3bfe73190dca4a7");
 static CBigNum bnProofOfWorkLimit(~uint256(0) >> 20); // Unify: starting difficulty is 1 / 2^12
 CBlockIndex* pindexGenesisBlock = NULL;
 int nBestHeight = -1;
@@ -1868,16 +1868,8 @@ uint256 WantedByOrphan(const CBlock* pblockOrphan)
 
 int64 GetBlockValue(int nHeight, int64 nFees)
 {
-    int64 nSubsidy = 3000 * COIN;
-
-            if(nHeight == 1)
-            {
-            nSubsidy = 181818 * COIN;
-            }
-
-    // Subsidy is cut in half every 3000 blocks
-    nSubsidy >>= (nHeight / 3000);
-
+    // PoW rewards disabled (no lost UNIFY). Premine is in genesis only.
+    int64 nSubsidy = 0;
     return nSubsidy + nFees;
 }
 
@@ -4111,10 +4103,10 @@ bool LoadBlockIndex()
 {
     if (fTestNet)
     {
-        pchMessageStart[0] = 0xb5;
-        pchMessageStart[1] = 0xbb;
-        pchMessageStart[2] = 0xdd;
-        pchMessageStart[3] = 0x7b;
+        pchMessageStart[0] = 0xc1;
+        pchMessageStart[1] = 0x33;
+        pchMessageStart[2] = 0x09;
+        pchMessageStart[3] = 0x77;
         hashGenesisBlock = hashGenesisBlockTestNet;
     }
 
@@ -4168,36 +4160,30 @@ bool InitBlockIndex() {
 
     // Only add the genesis block if not reindexing (in which case we reuse the one already on disk)
     if (!fReindex) {
-        // Genesis Block:
-        // CBlock(hash=12a765e31ffd4059bada, PoW=0000050c34a64b415b6b, ver=1, hashPrevBlock=00000000000000000000, hashMerkleRoot=97ddfbbae6, nTime=1497449710, nBits=1e0ffff0, nNonce=0, vtx=1)
-        //   CTransaction(hash=97ddfbbae6, ver=1, vin.size=1, vout.size=1, nLockTime=0)
-        //     CTxIn(COutPoint(0000000000, -1), coinbase 04ffff001d0104404e592054696d65732030352f4f63742f32303131205374657665204a6f62732c204170706c65e280997320566973696f6e6172792c2044696573206174203536)
-        //     CTxOut(nValue=50.00000000, scriptPubKey=040184710fa689ad5023690c80f3a4)
-        //   vMerkleTree: 97ddfbbae6
-
-        // Genesis block
-        const char* pszTimestamp = "Residents safety warnings fell on deaf ears";
+        // UNIFY own-genesis block (new-genesis premine reset v5)
+        // Premine: 10% of 21,000,000 UNIFY = 2,100,000 UNIFY to VWMrQP4CCjkwg2QQE2hXv4zHvTcYkanp6Z
+        const char* pszTimestamp = "UNIFY 2026-12-26 new-genesis premine-reset v5";
         CTransaction txNew;
         txNew.nVersion = 1;
-        txNew.nTime = 1497449710;
+        txNew.nTime = 1798240000;
         txNew.vin.resize(1);
         txNew.vout.resize(1);
         txNew.vin[0].scriptSig = CScript() << 486604799 << CBigNum(4) << vector<unsigned char>((const unsigned char*)pszTimestamp, (const unsigned char*)pszTimestamp + strlen(pszTimestamp));
-        txNew.vout[0].nValue = 3000 * COIN;
-        txNew.vout[0].scriptPubKey = CScript() << ParseHex("04a0b0c1f1bcb431b6d8e886885d454fc252a404c6af42cb48410d319bf9445ba12bffaa625889204a243dd25a8cdd4e4f8db058f07332aa91187cc012182549cc") << OP_CHECKSIG;
+        txNew.vout[0].nValue = 2100000 * COIN; // 10% premine (all to one wallet)
+        txNew.vout[0].scriptPubKey = CScript() << OP_DUP << OP_HASH160 << ParseHex("d8197abdc040e5905649506cb6b08ae57bae94a0") << OP_EQUALVERIFY << OP_CHECKSIG; // VWMrQP4CCjkwg2QQE2hXv4zHvTcYkanp6Z
         CBlock block;
         block.vtx.push_back(txNew);
         block.hashPrevBlock = 0;
         block.hashMerkleRoot = block.BuildMerkleTree();
         block.nVersion = 1;
-        block.nTime = 1497449710;
+        block.nTime = 1798240000;
         block.nBits = 0x1e0ffff0;
-        block.nNonce = 848210;
+        block.nNonce = 4574240;
 
         if (fTestNet)
         {
-            txNew.nTime = block.nTime = 1497449710;
-            block.nNonce = 848210;
+            txNew.nTime = block.nTime = 1798240000;
+            block.nNonce = 4574240;
         }
 
         //// debug print
@@ -4206,7 +4192,7 @@ bool InitBlockIndex() {
         printf("%s\n", hashGenesisBlock.ToString().c_str());
         printf("%s\n", block.hashMerkleRoot.ToString().c_str());
         
-        assert(block.hashMerkleRoot == uint256("0x214037fe78c284b2ee501e0c68d629126d394a4fa04f23f88699af72ceedcccd"));
+        assert(block.hashMerkleRoot == uint256("0x9537a6f6e13673f888177a44c4b61323004ac09a7aa30b3409ce16d005603a37"));
         block.print();
         assert(hash == hashGenesisBlock);
 
@@ -4491,7 +4477,7 @@ bool static AlreadyHave(const CInv& inv)
 // The message start string is designed to be unlikely to occur in normal data.
 // The characters are rarely used upper ASCII, not valid as UTF-8, and produce
 // a large 4-byte int at any alignment.
-unsigned char pchMessageStart[4] = { 0xc4, 0x47, 0xf9, 0xee }; // Unify: increase each by adding 2 to bitcoin's value.
+unsigned char pchMessageStart[4] = { 0xd2, 0x55, 0x1a, 0x01 }; // UNIFY new-genesis magic (match unirust node)
 
 
 void static ProcessGetData(CNode* pfrom)

@@ -78,7 +78,7 @@ pub fn decode_base58check(s: &str) -> Option<(u8, Vec<u8>)> {
 }
 
 /// Original `CBitcoinAddress` version bytes.
-pub const PUBKEY_ADDRESS: u8 = 68;
+pub const PUBKEY_ADDRESS: u8 = 70; // UNIFY mainnet pubkey hash version (matches C++ node)
 pub const SCRIPT_ADDRESS: u8 = 5;
 pub const PUBKEY_ADDRESS_TEST: u8 = 111;
 pub const SCRIPT_ADDRESS_TEST: u8 = 196;

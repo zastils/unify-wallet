@@ -10,7 +10,13 @@ use unify_rust_testing::serialize::{
     CLIENT_VERSION, POW_CLIENT_VERSION, POW_PROTOCOL_VERSION, PROTOCOL_VERSION,
 };
 use unify_rust_testing::wallet::{default_wallet_path, load_wallet, WalletFile};
-use unify_rust_testing::rpc::{fetch_status, fetch_transactions, get_new_address, get_staking_info, get_wallet_info, import_privkey, list_receive_addresses, send_to_address, NodeStatus, TxEntry};
+use unify_rust_testing::rpc::{
+    backup_wallet, dump_privkey, fetch_status, fetch_transactions, get_new_address,
+    get_staking_info, get_wallet_info, import_privkey, list_receive_addresses, send_to_address,
+    NodeStatus, TxEntry,
+};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tab {
@@ -20,6 +26,14 @@ enum Tab {
     Transactions,
     Network,
     Settings,
+}
+
+#[derive(Clone, Debug)]
+struct RpcConfig {
+    host: String,
+    port: String,
+    user: String,
+    pass: String,
 }
 
 struct UnifyGui {
@@ -34,6 +48,11 @@ struct UnifyGui {
     import_label: String,
     import_key: String,
     import_status: String,
+    export_address: String,
+    export_result: String,
+    export_revealed: bool,
+    backup_path: String,
+    backup_status: String,
     rpc_host: String,
     rpc_port: String,
     rpc_user: String,
@@ -48,13 +67,49 @@ struct UnifyGui {
     receive_status: String,
     staking_status: String,
     last_refresh: std::time::Instant,
+    shared_status: Arc<Mutex<NodeStatus>>,
+    shared_rpc: Arc<Mutex<RpcConfig>>,
+    refresh_requested: Arc<AtomicBool>,
 }
 
 impl Default for UnifyGui {
     fn default() -> Self {
         let path = default_wallet_path();
         let wallet = load_wallet(&path).unwrap_or_default();
-        let mut g = Self {
+        let shared_status = Arc::new(Mutex::new(NodeStatus::default()));
+        let shared_rpc = Arc::new(Mutex::new(RpcConfig {
+            host: "127.0.0.1".to_string(),
+            port: "28455".to_string(),
+            user: "unifyrpc".to_string(),
+            pass: "localpass".to_string(),
+        }));
+        let refresh_requested = Arc::new(AtomicBool::new(true));
+
+        // background status poller
+        let st = Arc::clone(&shared_status);
+        let rp = Arc::clone(&shared_rpc);
+        let rr = Arc::clone(&refresh_requested);
+        std::thread::spawn(move || loop {
+            let should = rr.swap(false, Ordering::SeqCst);
+            // poll every loop; manual refresh just wakes sooner
+            let cfg = rp.lock().unwrap().clone();
+            if let Ok(port) = cfg.port.trim().parse::<u16>() {
+                let status = fetch_status(cfg.host.trim(), port, cfg.user.trim(), &cfg.pass);
+                if let Ok(mut s) = st.lock() {
+                    *s = status;
+                }
+            } else if let Ok(mut s) = st.lock() {
+                *s = NodeStatus { ok: false, error: "bad RPC port".into(), ..Default::default() };
+            }
+            // sleep in small chunks so manual refresh is responsive
+            for _ in 0..20 {
+                if rr.load(Ordering::SeqCst) { break; }
+                std::thread::sleep(std::time::Duration::from_millis(500));
+            }
+            let _ = should;
+        });
+
+        Self {
             logo: None,
             tab: Tab::Overview,
             hash160_hex: "0000000000000000000000000000000000000000".to_string(),
@@ -66,6 +121,11 @@ impl Default for UnifyGui {
             import_label: String::new(),
             import_key: String::new(),
             import_status: String::new(),
+            export_address: String::new(),
+            export_result: String::new(),
+            export_revealed: false,
+            backup_path: default_backup_path(),
+            backup_status: String::new(),
             rpc_host: "127.0.0.1".to_string(),
             rpc_port: "28455".to_string(),
             rpc_user: "unifyrpc".to_string(),
@@ -80,18 +140,29 @@ impl Default for UnifyGui {
             receive_status: String::new(),
             staking_status: String::new(),
             last_refresh: std::time::Instant::now(),
-        };
-        g.refresh_node_status();
-        g
+            shared_status,
+            shared_rpc,
+            refresh_requested,
+        }
     }
 }
 
 impl UnifyGui {
+    fn sync_rpc_config(&self) {
+        if let Ok(mut cfg) = self.shared_rpc.lock() {
+            cfg.host = self.rpc_host.clone();
+            cfg.port = self.rpc_port.clone();
+            cfg.user = self.rpc_user.clone();
+            cfg.pass = self.rpc_pass.clone();
+        }
+    }
+
     fn refresh_node_status(&mut self) {
-        if let Ok(port) = self.rpc_port.trim().parse::<u16>() {
-            self.node_status = fetch_status(self.rpc_host.trim(), port, self.rpc_user.trim(), &self.rpc_pass);
-        } else {
-            self.node_status = NodeStatus { ok: false, error: "bad RPC port".into(), ..Default::default() };
+        self.sync_rpc_config();
+        self.refresh_requested.store(true, Ordering::SeqCst);
+        // pull latest cached status immediately
+        if let Ok(s) = self.shared_status.lock() {
+            self.node_status = s.clone();
         }
     }
 }
@@ -127,6 +198,11 @@ fn kv(ui: &mut egui::Ui, key: &str, value: &str) {
         ui.label(egui::RichText::new(key).color(MUTED));
         ui.label(egui::RichText::new(value).strong());
     });
+}
+
+fn default_backup_path() -> String {
+    let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
+    format!("{}/unify-wallet-backup.dat", home)
 }
 
 impl UnifyGui {
@@ -428,6 +504,104 @@ impl UnifyGui {
             }
         });
 
+        card(ui, "Export private key", |ui| {
+            ui.label(
+                egui::RichText::new(
+                    "Exports a private key from the node wallet via RPC (dumpprivkey). Handle it carefully.",
+                )
+                .color(MUTED)
+                .small(),
+            );
+            ui.horizontal(|ui| {
+                ui.label("Address");
+                ui.add(egui::TextEdit::singleline(&mut self.export_address).desired_width(420.0));
+            });
+            ui.horizontal(|ui| {
+                if ui.button("Export private key").clicked() {
+                    if let Ok(port) = self.rpc_port.trim().parse::<u16>() {
+                        match dump_privkey(
+                            self.rpc_host.trim(),
+                            port,
+                            self.rpc_user.trim(),
+                            &self.rpc_pass,
+                            self.export_address.trim(),
+                        ) {
+                            Ok(key) => {
+                                self.export_result = key;
+                                self.export_revealed = false;
+                            }
+                            Err(e) => {
+                                self.export_result = format!("Error: {}", e);
+                                self.export_revealed = true;
+                            }
+                        }
+                    } else {
+                        self.export_result = "Invalid RPC port".into();
+                        self.export_revealed = true;
+                    }
+                }
+                if !self.export_result.is_empty() && !self.export_result.starts_with("Error:") {
+                    let label = if self.export_revealed { "Hide" } else { "Reveal" };
+                    if ui.button(label).clicked() {
+                        self.export_revealed = !self.export_revealed;
+                    }
+                    if ui.button("Copy").clicked() {
+                        ui.output_mut(|o| o.copied_text = self.export_result.clone());
+                    }
+                }
+            });
+            if !self.export_result.is_empty() {
+                ui.add_space(6.0);
+                let mut shown = if self.export_revealed || self.export_result.starts_with("Error:") {
+                    self.export_result.clone()
+                } else {
+                    "•".repeat(self.export_result.chars().count().min(64))
+                };
+                ui.add(egui::TextEdit::singleline(&mut shown).desired_width(420.0).interactive(false));
+                ui.label(
+                    egui::RichText::new("Anyone with this key can spend the funds for this address.")
+                        .color(egui::Color32::from_rgb(245, 158, 11))
+                        .small(),
+                );
+            }
+        });
+
+        card(ui, "Backup wallet", |ui| {
+            ui.label(
+                egui::RichText::new("Creates a backup of the node wallet.dat via RPC (backupwallet).")
+                    .color(MUTED)
+                    .small(),
+            );
+            ui.horizontal(|ui| {
+                ui.label("Destination");
+                ui.add(egui::TextEdit::singleline(&mut self.backup_path).desired_width(420.0));
+            });
+            if ui.button("Backup wallet").clicked() {
+                if let Ok(port) = self.rpc_port.trim().parse::<u16>() {
+                    match backup_wallet(
+                        self.rpc_host.trim(),
+                        port,
+                        self.rpc_user.trim(),
+                        &self.rpc_pass,
+                        self.backup_path.trim(),
+                    ) {
+                        Ok(msg) => {
+                            self.backup_status = format!("{}: {}", msg, self.backup_path.trim());
+                        }
+                        Err(e) => {
+                            self.backup_status = format!("Backup failed: {}", e);
+                        }
+                    }
+                } else {
+                    self.backup_status = "Invalid RPC port".into();
+                }
+            }
+            if !self.backup_status.is_empty() {
+                ui.add_space(6.0);
+                ui.label(egui::RichText::new(&self.backup_status).color(MUTED).small());
+            }
+        });
+
         card(ui, "Chain", |ui| {
             let gh = genesis_hash().to_string();
             kv(ui, "Genesis hash", &gh);
@@ -473,11 +647,17 @@ fn hex_encode(bytes: &[u8]) -> String {
 
 impl eframe::App for UnifyGui {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        // auto-refresh
+        // pull latest status from background poller
+        if let Ok(s) = self.shared_status.lock() {
+            self.node_status = s.clone();
+        }
+        // keep config in sync and nudge refresh periodically
         if self.last_refresh.elapsed() > std::time::Duration::from_secs(10) {
-            self.refresh_node_status();
+            self.sync_rpc_config();
+            self.refresh_requested.store(true, Ordering::SeqCst);
             self.last_refresh = std::time::Instant::now();
         }
+        ctx.request_repaint_after(std::time::Duration::from_secs(2));
 
         egui::TopBottomPanel::top("topbar").show(ctx, |ui| {
             ui.add_space(6.0);

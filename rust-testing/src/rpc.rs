@@ -14,9 +14,9 @@ pub struct NodeStatus {
 }
 
 fn http_post_jsonrpc(host: &str, port: u16, user: &str, pass: &str, body: &str) -> Result<String, String> {
-    let mut stream = TcpStream::connect_timeout(&format!("{}:{}", host, port).parse().map_err(|e| format!("{}", e))?, Duration::from_millis(800)).map_err(|e| e.to_string())?;
-    stream.set_read_timeout(Some(Duration::from_millis(1200))).ok();
-    stream.set_write_timeout(Some(Duration::from_millis(1200))).ok();
+    let mut stream = TcpStream::connect_timeout(&format!("{}:{}", host, port).parse().map_err(|e| format!("{}", e))?, Duration::from_millis(300)).map_err(|e| e.to_string())?;
+    stream.set_read_timeout(Some(Duration::from_millis(500))).ok();
+    stream.set_write_timeout(Some(Duration::from_millis(500))).ok();
     let auth = base64_basic(user, pass);
     let req = format!(
         "POST / HTTP/1.1\r\nHost: {}:{}\r\nAuthorization: Basic {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
@@ -150,4 +150,37 @@ pub fn import_privkey(host: &str, port: u16, user: &str, pass: &str, key: &str, 
 
 pub fn get_wallet_info(host: &str, port: u16, user: &str, pass: &str) -> Result<serde_json::Value, String> {
     rpc_call(host, port, user, pass, "getinfo")
+}
+
+pub fn dump_privkey(host: &str, port: u16, user: &str, pass: &str, address: &str) -> Result<String, String> {
+    let body = format!(
+        "{{\"jsonrpc\":\"1.0\",\"id\":\"gui\",\"method\":\"dumpprivkey\",\"params\":[\"{}\"]}}",
+        address.replace('"', "")
+    );
+    let resp = http_post_jsonrpc(host, port, user, pass, &body)?;
+    let v: serde_json::Value = serde_json::from_str(resp.trim())
+        .map_err(|e| format!("{}: {}", e, resp.chars().take(120).collect::<String>()))?;
+    if let Some(err) = v.get("error") {
+        if !err.is_null() {
+            return Err(err.to_string());
+        }
+    }
+    Ok(v.get("result").and_then(|x| x.as_str()).unwrap_or("").to_string())
+}
+
+pub fn backup_wallet(host: &str, port: u16, user: &str, pass: &str, destination: &str) -> Result<String, String> {
+    let dest = destination.replace('\\', "\\\\").replace('"', "");
+    let body = format!(
+        "{{\"jsonrpc\":\"1.0\",\"id\":\"gui\",\"method\":\"backupwallet\",\"params\":[\"{}\"]}}",
+        dest
+    );
+    let resp = http_post_jsonrpc(host, port, user, pass, &body)?;
+    let v: serde_json::Value = serde_json::from_str(resp.trim())
+        .map_err(|e| format!("{}: {}", e, resp.chars().take(120).collect::<String>()))?;
+    if let Some(err) = v.get("error") {
+        if !err.is_null() {
+            return Err(err.to_string());
+        }
+    }
+    Ok("Wallet backup created".to_string())
 }

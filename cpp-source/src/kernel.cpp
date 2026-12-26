@@ -20,16 +20,10 @@ unsigned int nModifierInterval = 2 * 60 * 60; // 1 hours
 
 // FIXME
 // Hard checkpoints of stake modifiers to ensure they are deterministic
-static std::map<int, uint64> mapStakeModifierCheckpoints =
-    boost::assign::map_list_of
-        ( 0,    0x000000000e00670b )
-    ;
+static std::map<int, uint64> mapStakeModifierCheckpoints;
 
 // Hard checkpoints of stake modifiers to ensure they are deterministic (testNet)
-static std::map<int, uint64> mapStakeModifierCheckpointsTestNet =
-    boost::assign::map_list_of
-        (    0, 0x000000000e00670b )
-    ;
+static std::map<int, uint64> mapStakeModifierCheckpointsTestNet;
 
 // linear coin-aging function
 int64 GetCoinAgeWeight(int64 nIntervalBeginning, int64 nIntervalEnd)

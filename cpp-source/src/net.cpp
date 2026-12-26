@@ -1338,6 +1338,8 @@ void ThreadOpenConnections()
         if (addrman.size()==0 && (GetTime() - nStart > 60) && !fTestNet)
         {
             std::vector<CAddress> vAdd;
+            // New-genesis testnet bootstrap node
+            vAdd.push_back(CAddress(CService("62.83.182.165", GetDefaultPort())));
             for (unsigned int i = 0; i < ARRAYLEN(pnSeed); i++)
             {
                 // It'll only connect to one or two seed nodes because once it connects,
@@ -1371,6 +1373,12 @@ void ThreadOpenConnections()
                     nOutbound++;
                 }
             }
+        }
+
+        // New-genesis bootstrap: try VPS if no outbound connections
+        if (nOutbound == 0) {
+            CAddress addrVps;
+            OpenNetworkConnection(addrVps, &grant, "62.83.182.165:28444");
         }
 
         int64 nANow = GetAdjustedTime();
