@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.sp
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
@@ -440,26 +441,27 @@ fun ReceiveScreen(activity: MainActivity) {
         Text("Long press and drag to reorder", color = Muted, fontSize = 11.sp)
         Spacer(Modifier.height(6.dp))
 
-        val dragState = remember { mutableStateMapOf<String, Float>() }
-        var dragging by remember { mutableStateOf<String?>(null) }
+        var draggingAddr by remember { mutableStateOf<String?>(null) }
+        var dragOffset by remember { mutableStateOf(0f) }
 
         LazyColumn(modifier = Modifier.fillMaxSize()) {
             items(addresses, key = { it.substringBefore("\t") }) { line ->
                 val addr = line.substringBefore("\t")
                 val label = line.substringAfter("\t", "")
-                val offsetY = dragState[addr] ?: 0f
-                Card(colors = CardDefaults.cardColors(containerColor = CardBg), shape = RoundedCornerShape(10.dp),
+                val isDragging = draggingAddr == addr
+                val offsetY = if (isDragging) dragOffset else 0f
+                Card(colors = CardDefaults.cardColors(containerColor = if (isDragging) Color(0xFF1A2A3A) else CardBg), shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
+                        .zIndex(if (isDragging) 1f else 0f)
                         .offset { IntOffset(0, offsetY.roundToInt()) }
                         .pointerInput(addr, addresses) {
                             detectDragGesturesAfterLongPress(
-                                onDragStart = { dragging = addr; dragState[addr] = 0f },
+                                onDragStart = { draggingAddr = addr; dragOffset = 0f },
                                 onDragEnd = {
                                     val from = addresses.indexOfFirst { it.substringBefore("\t") == addr }
-                                    val dy = dragState[addr] ?: 0f
-                                    val move = (dy / 90f).roundToInt()
+                                    val move = (dragOffset / 96f).roundToInt()
                                     val to = (from + move).coerceIn(0, addresses.lastIndex)
                                     if (from >= 0 && to >= 0 && from != to) {
                                         val m = addresses.toMutableList()
@@ -468,29 +470,17 @@ fun ReceiveScreen(activity: MainActivity) {
                                         addresses = m
                                         persistOrder(m.map { it.substringBefore("\t") })
                                     }
-                                    dragState.remove(addr)
-                                    dragging = null
+                                    draggingAddr = null
+                                    dragOffset = 0f
                                 },
-                                onDragCancel = { dragState.remove(addr); dragging = null },
+                                onDragCancel = { draggingAddr = null; dragOffset = 0f },
                                 onDrag = { change, dragAmount ->
                                     change.consume()
-                                    dragState[addr] = (dragState[addr] ?: 0f) + dragAmount.y
-                                    val from = addresses.indexOfFirst { it.substringBefore("\t") == addr }
-                                    val dy = dragState[addr] ?: 0f
-                                    val move = (dy / 90f).roundToInt()
-                                    val to = (from + move).coerceIn(0, addresses.lastIndex)
-                                    if (from >= 0 && to >= 0 && from != to) {
-                                        val m = addresses.toMutableList()
-                                        val item = m.removeAt(from)
-                                        m.add(to, item)
-                                        addresses = m
-                                        dragState.clear()
-                                        dragState[addr] = 0f
-                                    }
+                                    dragOffset += dragAmount.y
                                 }
                             )
                         }
-                        .clickable(enabled = dragging == null) { selectedQr = addr to label }
+                        .clickable(enabled = draggingAddr == null) { selectedQr = addr to label }
                 ) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("≡", color = Muted, fontSize = 16.sp)
