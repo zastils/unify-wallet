@@ -12,8 +12,8 @@ use unify_rust_testing::serialize::{
 use unify_rust_testing::wallet::{default_wallet_path, load_wallet, WalletFile};
 use unify_rust_testing::rpc::{
     backup_wallet, dump_privkey, fetch_status, fetch_transactions, get_new_address,
-    get_staking_info, get_wallet_info, import_privkey, list_receive_addresses, send_to_address,
-    NodeStatus, TxEntry,
+    get_staking_info, get_wallet_info, import_privkey, list_receive_addresses, rpc_console,
+    send_to_address, NodeStatus, TxEntry,
 };
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -25,6 +25,7 @@ enum Tab {
     Receive,
     Transactions,
     Network,
+    Console,
     Settings,
 }
 
@@ -35,6 +36,8 @@ struct RpcConfig {
     user: String,
     pass: String,
 }
+
+type LabelAddr = (String, String);
 
 struct UnifyGui {
     logo: Option<egui::TextureHandle>,
@@ -63,15 +66,30 @@ struct UnifyGui {
     send_status: String,
     txs: Vec<TxEntry>,
     tx_status: String,
-    receive_addresses: Vec<String>,
+    receive_addresses: Vec<LabelAddr>,
     receive_status: String,
     staking_status: String,
     last_refresh: std::time::Instant,
     shared_status: Arc<Mutex<NodeStatus>>,
     shared_rpc: Arc<Mutex<RpcConfig>>,
     refresh_requested: Arc<AtomicBool>,
+    console_input: String,
+    console_output: String,
+    address_book: Vec<(String, String)>,
+    new_book_label: String,
+    new_book_address: String,
+    txs_auto_loaded: bool,
+    selected_tx: Option<TxEntry>,
+    shared_txs: Arc<Mutex<Vec<TxEntry>>>,
+    tx_loading: Arc<AtomicBool>,
+    last_tx_refresh: std::time::Instant,
+    receive_loaded: bool,
+    receive_loading: Arc<AtomicBool>,
+    shared_receive: Arc<Mutex<Vec<LabelAddr>>>,
+    show_new_addr_dialog: bool,
+    new_addr_label: String,
+    show_book_picker: bool,
 }
-
 impl Default for UnifyGui {
     fn default() -> Self {
         let path = default_wallet_path();
@@ -143,6 +161,22 @@ impl Default for UnifyGui {
             shared_status,
             shared_rpc,
             refresh_requested,
+            console_input: String::new(),
+            console_output: String::new(),
+            address_book: load_address_book(),
+            new_book_label: String::new(),
+            new_book_address: String::new(),
+            txs_auto_loaded: false,
+            selected_tx: None,
+            shared_txs: Arc::new(Mutex::new(Vec::new())),
+            tx_loading: Arc::new(AtomicBool::new(false)),
+            last_tx_refresh: std::time::Instant::now() - std::time::Duration::from_secs(60),
+            receive_loaded: false,
+            receive_loading: Arc::new(AtomicBool::new(false)),
+            shared_receive: Arc::new(Mutex::new(Vec::new())),
+            show_new_addr_dialog: false,
+            new_addr_label: String::new(),
+            show_book_picker: false,
         }
     }
 }
@@ -207,82 +241,83 @@ fn default_backup_path() -> String {
 
 impl UnifyGui {
     fn overview(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            ui.heading(egui::RichText::new("Dashboard").size(28.0).strong());
-        });
-        ui.label(egui::RichText::new("Your UNIFY wallet overview").color(MUTED));
+        ui.heading(egui::RichText::new("Overview").size(28.0).strong());
         ui.add_space(14.0);
 
-        let bal = if self.node_status.ok { format!("{:.2} UNIFY", self.node_status.balance) } else { "—".to_string() };
-        let unconfirmed = if self.node_status.ok { format!("{:.2} UNIFY", self.node_status.unconfirmed) } else { "—".to_string() };
-        let stake = if self.node_status.ok { format!("{:.2} UNIFY", self.node_status.stake) } else { "—".to_string() };
+        let bal = if self.node_status.ok { fmt_unify(self.node_status.balance) } else { "—".to_string() };
+        let unconfirmed = if self.node_status.ok { fmt_unify(self.node_status.unconfirmed) } else { "—".to_string() };
+        let stake = if self.node_status.ok { fmt_unify(self.node_status.stake) } else { "—".to_string() };
         let total_val = if self.node_status.ok { self.node_status.balance + self.node_status.unconfirmed + self.node_status.stake } else { 0.0 };
-        let total = if self.node_status.ok { format!("{:.2} UNIFY", total_val) } else { "—".to_string() };
+        let total = if self.node_status.ok { fmt_unify(total_val) } else { "—".to_string() };
 
-        card(ui, "Available Balance", |ui| {
-            ui.label(egui::RichText::new(bal).size(34.0).strong().color(ACCENT_LIGHT));
-            ui.label(egui::RichText::new(if self.node_status.ok { "Connected to local node" } else { "Node not connected" }).color(MUTED).small());
+        card(ui, "Balance", |ui| {
+            amount_row(ui, "Balance", &format!("{} UNIFY", bal), egui::Color32::WHITE);
+            ui.add_space(8.0);
+            amount_row(ui, "Unconfirmed", &format!("{} UNIFY", unconfirmed), egui::Color32::from_rgb(245, 158, 11));
+            ui.add_space(8.0);
+            amount_row(ui, "Stake", &format!("{} UNIFY", stake), MUTED);
+            ui.add_space(8.0);
+            amount_row(ui, "Total", &format!("{} UNIFY", total), egui::Color32::WHITE);
         });
 
-        ui.columns(3, |cols| {
-            for (i, (label, value)) in [("Unconfirmed", unconfirmed), ("Staking", stake), ("Total", total)].iter().enumerate() {
-                card(&mut cols[i], label, |ui| {
-                    ui.label(egui::RichText::new(value.clone()).size(20.0).strong());
-                });
-            }
-        });
-
-        card(ui, "Network", |ui| {
-            let status = if self.node_status.ok { "Connected" } else { "Not connected" };
-            kv(ui, "Status", status);
-            kv(ui, "Blocks", &if self.node_status.ok { self.node_status.blocks.to_string() } else { "—".to_string() });
-            kv(ui, "Connections", &if self.node_status.ok { self.node_status.connections.to_string() } else { "—".to_string() });
-            kv(ui, "RPC", &format!("{}:{}", self.rpc_host, self.rpc_port));
-        });
-
-        card(ui, "Recent activity", |ui| {
-            ui.horizontal(|ui| {
-                ui.label(egui::RichText::new("Latest transactions").color(MUTED));
-                if ui.small_button("Refresh").clicked() {
-                    if let Ok(port) = self.rpc_port.trim().parse::<u16>() {
-                        match fetch_transactions(self.rpc_host.trim(), port, self.rpc_user.trim(), &self.rpc_pass, 8) {
-                            Ok(txs) => { self.txs = txs; self.tx_status.clear(); }
-                            Err(e) => { self.tx_status = format!("Error: {}", e); }
-                        }
-                    }
-                }
-            });
-            ui.add_space(6.0);
-            if self.txs.is_empty() {
-                ui.label(egui::RichText::new("No transactions loaded. Click Refresh.").color(MUTED));
-            } else {
-                for tx in self.txs.iter().take(5) {
-                    ui.separator();
+        ui.add_space(4.0);
+        ui.label(egui::RichText::new("Recent transactions").size(18.0).strong());
+        ui.add_space(8.0);
+        if self.txs.is_empty() {
+            ui.label(egui::RichText::new("No transactions yet").color(MUTED));
+        } else {
+            let mut clicked: Option<TxEntry> = None;
+            for tx in self.txs.iter().take(5) {
+                let incoming = tx.amount >= 0.0;
+                let arrow = if incoming { "↓" } else { "↑" };
+                let arrow_color = if incoming { egui::Color32::from_rgb(34, 197, 94) } else { egui::Color32::from_rgb(239, 68, 68) };
+                let amount = format!("{:+.8} UNIFY", tx.amount);
+                let meta = if tx.time > 0 {
+                    format!("{} · conf {}", fmt_time(tx.time), tx.confirmations)
+                } else {
+                    format!("conf {}", tx.confirmations)
+                };
+                let resp = egui::Frame::none().fill(CARD_BG).rounding(egui::Rounding::same(10.0)).inner_margin(egui::Margin::same(12.0)).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new(&tx.category).strong());
-                        ui.label(format!("{:+.8} UNIFY", tx.amount));
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.label(egui::RichText::new(format!("{} conf", tx.confirmations)).color(MUTED).small());
+                        ui.label(egui::RichText::new(arrow).size(20.0).color(arrow_color).strong());
+                        ui.add_space(8.0);
+                        ui.vertical(|ui| {
+                            ui.label(egui::RichText::new(amount).strong());
+                            ui.label(egui::RichText::new(meta).small().color(MUTED));
                         });
                     });
-                }
+                }).response.interact(egui::Sense::click());
+                if resp.clicked() { clicked = Some(tx.clone()); }
+                if resp.hovered() { ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand); }
+                ui.add_space(6.0);
             }
-        });
+            if let Some(tx) = clicked { self.selected_tx = Some(tx); }
+        }
+        if let Some(tx) = self.selected_tx.clone() {
+            let mut open = true;
+            egui::Window::new("Transaction details").open(&mut open).collapsible(false).resizable(false).show(ui.ctx(), |ui| {
+                kv(ui, "Category", &tx.category);
+                kv(ui, "Amount", &format!("{:+.8} UNIFY", tx.amount));
+                kv(ui, "Confirmations", &tx.confirmations.to_string());
+                if !tx.address.is_empty() { kv(ui, "Address", &tx.address); }
+                if tx.time > 0 { kv(ui, "Time", &fmt_time(tx.time)); }
+                ui.add_space(6.0);
+                ui.label(egui::RichText::new("TxID").color(MUTED));
+                ui.monospace(&tx.txid);
+                if ui.small_button("Copy txid").clicked() {
+                    ui.output_mut(|o| o.copied_text = tx.txid.clone());
+                }
+            });
+            if !open { self.selected_tx = None; }
+        }
     }
 
     fn network(&mut self, ui: &mut egui::Ui) {
         ui.heading(egui::RichText::new("Network").size(28.0).strong());
         ui.label(egui::RichText::new("Node connection and chain status").color(MUTED));
         ui.add_space(16.0);
-        card(ui, "Node RPC", |ui| {
-            ui.horizontal(|ui| {
-                ui.label("Host"); ui.add(egui::TextEdit::singleline(&mut self.rpc_host).desired_width(120.0));
-                ui.label("Port"); ui.add(egui::TextEdit::singleline(&mut self.rpc_port).desired_width(70.0));
-                ui.label("User"); ui.add(egui::TextEdit::singleline(&mut self.rpc_user).desired_width(90.0));
-                ui.label("Pass"); ui.add(egui::TextEdit::singleline(&mut self.rpc_pass).password(true).desired_width(90.0));
-                if ui.button("Refresh").clicked() { self.refresh_node_status(); }
-            });
-            ui.add_space(6.0);
+        card(ui, "Status", |ui| {
             if self.node_status.ok {
                 kv(ui, "Status", "Connected");
                 kv(ui, "Connections", &self.node_status.connections.to_string());
@@ -290,89 +325,139 @@ impl UnifyGui {
             } else {
                 kv(ui, "Status", "Not connected");
                 if !self.node_status.error.is_empty() {
-                    ui.label(egui::RichText::new(&format!("RPC error: {}", self.node_status.error)).color(MUTED).small());
+                    ui.label(egui::RichText::new(&format!("Error: {}", self.node_status.error)).color(MUTED).small());
                 }
             }
-            let gh = genesis_hash().to_string();
-            kv(ui, "Genesis hash", &format!("{}...{}", &gh[..16], &gh[gh.len() - 8..]));
         });
 
-        card(ui, "Staking", |ui| {
-            if ui.button("Refresh staking").clicked() {
-                if let Ok(port) = self.rpc_port.trim().parse::<u16>() {
-                    match get_staking_info(self.rpc_host.trim(), port, self.rpc_user.trim(), &self.rpc_pass) {
-                        Ok(v) => {
-                            let enabled = v.get("enabled").and_then(|x| x.as_bool()).unwrap_or(false);
-                            let staking = v.get("staking").and_then(|x| x.as_bool()).unwrap_or(false);
-                            let weight = v.get("weight").and_then(|x| x.as_i64()).unwrap_or(0);
-                            let net = v.get("netstakeweight").and_then(|x| x.as_i64()).unwrap_or(0);
-                            self.staking_status = format!("enabled={} staking={} weight={} netstakeweight={}", enabled, staking, weight, net);
-                        }
-                        Err(e) => { self.staking_status = format!("Error: {}", e); }
-                    }
-                }
-            }
-            if !self.staking_status.is_empty() {
-                ui.label(egui::RichText::new(&self.staking_status).color(MUTED));
-            } else {
-                ui.label(egui::RichText::new("Click Refresh staking (node RPC).").color(MUTED));
-            }
-        });
 
         ui.heading(
-            egui::RichText::new("Blocks & Checkpoints")
+            egui::RichText::new("Chain")
                 .size(26.0)
                 .strong(),
         );
         ui.label(
-            egui::RichText::new("Original hardened checkpoints (height 0 / 5000 / 10750).")
+            egui::RichText::new("New-genesis UNIFY chain (reset5).")
                 .color(MUTED),
         );
         ui.add_space(16.0);
-        card(ui, "Hardened checkpoints", |ui| {
-            egui::Grid::new("checkpoints")
-                .striped(true)
-                .num_columns(2)
-                .show(ui, |ui| {
-                    ui.label(egui::RichText::new("Height").strong().color(MUTED));
-                    ui.label(egui::RichText::new("Hash").strong().color(MUTED));
-                    ui.end_row();
-                    for (height, hash) in HARD_CHECKPOINTS {
-                        ui.label(height.to_string());
-                        ui.label(egui::RichText::new(*hash).monospace());
-                        ui.end_row();
-                    }
-                });
+        card(ui, "Chain params", |ui| {
+            let gh = genesis_hash().to_string();
+            kv(ui, "Genesis hash", &gh);
+            kv(ui, "PoW end", "Block 14 (LAST_POW_BLOCK=14)");
+            kv(ui, "PoS start", "Block 15");
+            kv(ui, "PoW reward", "0 (premine only)");
+            kv(ui, "Premine", "2,100,000 UNIFY");
         });
     }
 
     fn send_page(&mut self, ui: &mut egui::Ui) {
-        ui.heading(egui::RichText::new("Send").size(28.0).strong());
-        ui.label(egui::RichText::new("Send UNIFY to an address").color(MUTED));
+        ui.heading(egui::RichText::new("Send Coins").size(28.0).strong());
         ui.add_space(16.0);
-        card(ui, "Send UNIFY", |ui| {
-            ui.label("Address");
-            ui.add(egui::TextEdit::singleline(&mut self.send_address).desired_width(420.0));
-            ui.add_space(8.0);
-            ui.label("Amount (UNIFY)");
-            ui.add(egui::TextEdit::singleline(&mut self.send_amount).desired_width(180.0));
+        card(ui, "Send", |ui| {
+            egui::Grid::new("send_grid").num_columns(2).spacing([10.0, 10.0]).show(ui, |ui| {
+                ui.label("Pay To:");
+                ui.horizontal(|ui| {
+                    ui.add(egui::TextEdit::singleline(&mut self.send_address).desired_width(420.0).hint_text("Enter a Unify address"));
+                    if ui.button("Address Book").clicked() { self.show_book_picker = true; }
+                    if ui.button("Paste").clicked() { self.send_address = ui.output(|o| o.copied_text.clone()); }
+                    if ui.button("Clear").clicked() { self.send_address.clear(); self.send_amount.clear(); self.send_status.clear(); }
+                });
+                ui.end_row();
+
+                ui.label("Amount:");
+                ui.horizontal(|ui| {
+                    ui.add(egui::TextEdit::singleline(&mut self.send_amount).desired_width(180.0).hint_text("0.00"));
+                    ui.label("UNIFY");
+                });
+                ui.end_row();
+            });
             ui.add_space(10.0);
-            if ui.button("Send").clicked() {
-                if let Ok(port) = self.rpc_port.trim().parse::<u16>() {
-                    match self.send_amount.trim().parse::<f64>() {
-                        Ok(amount) => match send_to_address(self.rpc_host.trim(), port, self.rpc_user.trim(), &self.rpc_pass, self.send_address.trim(), amount) {
-                            Ok(txid) => { self.send_status = format!("Sent: {}", txid); self.send_amount.clear(); }
-                            Err(e) => { self.send_status = format!("Error: {}", e); }
-                        },
-                        Err(_) => { self.send_status = "Invalid amount".into(); }
+            ui.horizontal(|ui| {
+                if ui.button("Send").clicked() {
+                    if let Ok(port) = self.rpc_port.trim().parse::<u16>() {
+                        match self.send_amount.trim().parse::<f64>() {
+                            Ok(amount) => match send_to_address(self.rpc_host.trim(), port, self.rpc_user.trim(), &self.rpc_pass, self.send_address.trim(), amount) {
+                                Ok(txid) => { self.send_status = format!("Sent: {}", txid); self.send_amount.clear(); }
+                                Err(e) => { self.send_status = format!("Error: {}", e); }
+                            },
+                            Err(_) => { self.send_status = "Invalid amount".into(); }
+                        }
+                    } else {
+                        self.send_status = "Invalid RPC port".into();
                     }
-                } else {
-                    self.send_status = "Invalid RPC port".into();
                 }
-            }
+                if ui.button("Clear All").clicked() { self.send_address.clear(); self.send_amount.clear(); self.send_status.clear(); }
+            });
             if !self.send_status.is_empty() {
                 ui.add_space(8.0);
                 ui.label(egui::RichText::new(&self.send_status).color(MUTED));
+            }
+        });
+
+        if self.show_book_picker {
+            let mut open = true;
+            egui::Window::new("Address Book").open(&mut open).collapsible(false).resizable(true).default_width(520.0).show(ui.ctx(), |ui| {
+                if self.address_book.is_empty() {
+                    ui.label(egui::RichText::new("No saved addresses yet.").color(MUTED));
+                } else {
+                    let mut pick: Option<String> = None;
+                    egui::Grid::new("book_pick").striped(true).num_columns(2).show(ui, |ui| {
+                        ui.label(egui::RichText::new("Label").strong().color(MUTED));
+                        ui.label(egui::RichText::new("Address").strong().color(MUTED));
+                        ui.end_row();
+                        for (label, addr) in &self.address_book {
+                            let lbl = if label.is_empty() { "(no label)".to_string() } else { label.clone() };
+                            if ui.selectable_label(false, lbl).clicked() { pick = Some(addr.clone()); }
+                            if ui.selectable_label(false, addr).clicked() { pick = Some(addr.clone()); }
+                            ui.end_row();
+                        }
+                    });
+                    if let Some(a) = pick { self.send_address = a; self.show_book_picker = false; }
+                }
+            });
+            if !open { self.show_book_picker = false; }
+        }
+
+        card(ui, "Address Book", |ui| {
+            ui.horizontal(|ui| {
+                ui.label("Label"); ui.add(egui::TextEdit::singleline(&mut self.new_book_label).desired_width(140.0));
+                ui.label("Address"); ui.add(egui::TextEdit::singleline(&mut self.new_book_address).desired_width(320.0));
+                if ui.button("Add").clicked() {
+                    let a = self.new_book_address.trim().to_string();
+                    let l = self.new_book_label.trim().to_string();
+                    if !a.is_empty() {
+                        self.address_book.retain(|(_,x)| x != &a);
+                        self.address_book.push((l, a));
+                        save_address_book(&self.address_book);
+                        self.new_book_label.clear();
+                        self.new_book_address.clear();
+                    }
+                }
+            });
+            ui.add_space(8.0);
+            if self.address_book.is_empty() {
+                ui.label(egui::RichText::new("No saved addresses yet.").color(MUTED));
+            } else {
+                let mut remove: Option<usize> = None;
+                egui::Grid::new("book_grid").striped(true).num_columns(3).show(ui, |ui| {
+                    ui.label(egui::RichText::new("Label").strong().color(MUTED));
+                    ui.label(egui::RichText::new("Address").strong().color(MUTED));
+                    ui.label("");
+                    ui.end_row();
+                    for (i,(label,addr)) in self.address_book.clone().iter().enumerate() {
+                        let lbl = if label.is_empty() { "(no label)".to_string() } else { label.clone() };
+                        ui.label(lbl);
+                        ui.monospace(addr);
+                        ui.horizontal(|ui| {
+                            if ui.small_button("Use").clicked() { self.send_address = addr.clone(); }
+                            if ui.small_button("Copy").clicked() { ui.output_mut(|o| o.copied_text = addr.clone()); }
+                            if ui.small_button("Delete").clicked() { remove = Some(i); }
+                        });
+                        ui.end_row();
+                    }
+                });
+                if let Some(i) = remove { if i < self.address_book.len() { self.address_book.remove(i); save_address_book(&self.address_book); } }
             }
         });
     }
@@ -382,18 +467,10 @@ impl UnifyGui {
         ui.label(egui::RichText::new("Recent wallet activity").color(MUTED));
         ui.add_space(16.0);
         card(ui, "Recent transactions", |ui| {
-            if ui.button("Refresh").clicked() {
-                if let Ok(port) = self.rpc_port.trim().parse::<u16>() {
-                    match fetch_transactions(self.rpc_host.trim(), port, self.rpc_user.trim(), &self.rpc_pass, 20) {
-                        Ok(txs) => { self.txs = txs; self.tx_status.clear(); }
-                        Err(e) => { self.tx_status = format!("Error: {}", e); }
-                    }
-                }
-            }
             if !self.tx_status.is_empty() {
                 ui.label(egui::RichText::new(&self.tx_status).color(MUTED));
+                ui.add_space(8.0);
             }
-            ui.add_space(8.0);
             if self.txs.is_empty() {
                 ui.label(egui::RichText::new("No transactions loaded. Click Refresh.").color(MUTED));
             } else {
@@ -425,71 +502,113 @@ impl UnifyGui {
         ui.add_space(16.0);
         card(ui, "Receive addresses", |ui| {
             ui.horizontal(|ui| {
-                if ui.button("Refresh").clicked() {
-                    if let Ok(port) = self.rpc_port.trim().parse::<u16>() {
-                        match list_receive_addresses(self.rpc_host.trim(), port, self.rpc_user.trim(), &self.rpc_pass) {
-                            Ok(addrs) => { self.receive_addresses = addrs; self.receive_status.clear(); }
-                            Err(e) => { self.receive_status = format!("Error: {}", e); }
-                        }
-                    }
-                }
-                if ui.button("New address").clicked() {
-                    if let Ok(port) = self.rpc_port.trim().parse::<u16>() {
-                        match get_new_address(self.rpc_host.trim(), port, self.rpc_user.trim(), &self.rpc_pass, "") {
-                            Ok(a) => { self.receive_status = format!("New address: {}", a); let _ = list_receive_addresses(self.rpc_host.trim(), port, self.rpc_user.trim(), &self.rpc_pass).map(|addrs| self.receive_addresses = addrs); }
-                            Err(e) => { self.receive_status = format!("Error: {}", e); }
-                        }
-                    }
+                if ui.button("New Address").clicked() {
+                    self.show_new_addr_dialog = true;
+                    self.new_addr_label.clear();
                 }
             });
+            if self.show_new_addr_dialog {
+                let mut open = true;
+                egui::Window::new("New address").open(&mut open).collapsible(false).resizable(false).show(ui.ctx(), |ui| {
+                    ui.label("Label (optional)");
+                    ui.add(egui::TextEdit::singleline(&mut self.new_addr_label).desired_width(260.0));
+                    ui.add_space(8.0);
+                    ui.horizontal(|ui| {
+                        if ui.button("Create").clicked() {
+                            if let Ok(port) = self.rpc_port.trim().parse::<u16>() {
+                                let label = self.new_addr_label.trim().to_string();
+                                match get_new_address(self.rpc_host.trim(), port, self.rpc_user.trim(), &self.rpc_pass, &label) {
+                                    Ok(a) => {
+                                        self.receive_status = format!("New address: {}", a);
+                                        self.show_new_addr_dialog = false;
+                                        self.new_addr_label.clear();
+                                        if let Ok(addrs) = list_receive_addresses(self.rpc_host.trim(), port, self.rpc_user.trim(), &self.rpc_pass) {
+                                            if let Ok(mut s) = self.shared_receive.lock() { *s = addrs.clone(); }
+                                            self.receive_addresses = addrs;
+                                        }
+                                    }
+                                    Err(e) => { self.receive_status = format!("Error: {}", e); }
+                                }
+                            }
+                        }
+                        if ui.button("Cancel").clicked() { self.show_new_addr_dialog = false; }
+                    });
+                });
+                if !open { self.show_new_addr_dialog = false; }
+            }
             if !self.receive_status.is_empty() {
                 ui.add_space(6.0);
                 ui.label(egui::RichText::new(&self.receive_status).color(MUTED));
             }
             ui.add_space(8.0);
             if self.receive_addresses.is_empty() {
-                ui.label(egui::RichText::new("No addresses loaded. Click Refresh (node RPC must be connected).").color(MUTED));
+                ui.label(egui::RichText::new("No addresses yet. Click New address.").color(MUTED));
             } else {
-                for a in &self.receive_addresses {
-                    ui.separator();
-                    ui.horizontal(|ui| {
-                        ui.monospace(a);
-                        if ui.small_button("Copy").clicked() {
-                            ui.output_mut(|o| o.copied_text = a.clone());
-                        }
-                    });
-                }
+                egui::Grid::new("recv_grid").striped(true).num_columns(3).min_col_width(120.0).show(ui, |ui| {
+                    ui.label(egui::RichText::new("Label").strong().color(MUTED));
+                    ui.label(egui::RichText::new("Address").strong().color(MUTED));
+                    ui.label(egui::RichText::new("").strong());
+                    ui.end_row();
+                    for (label, addr) in &self.receive_addresses {
+                        let lbl = if label.is_empty() { "(no label)".to_string() } else { label.clone() };
+                        ui.label(lbl);
+                        ui.monospace(addr);
+                        if ui.small_button("Copy").clicked() { ui.output_mut(|o| o.copied_text = addr.clone()); }
+                        ui.end_row();
+                    }
+                });
             }
         });
 
+    }
+
+    fn console_page(&mut self, ui: &mut egui::Ui) {
+        ui.heading(egui::RichText::new("Console").size(28.0).strong());
+        ui.label(egui::RichText::new("Run node RPC commands (e.g. addnode, getinfo, getpeerinfo)").color(MUTED));
+        ui.add_space(16.0);
+        card(ui, "Command", |ui| {
+            ui.label(egui::RichText::new("Format: <method> [params-json]").color(MUTED).small());
+            ui.label(egui::RichText::new("Examples: getinfo | addnode [\"1.2.3.4:28444\",\"add\"] | getblockcount").color(MUTED).small());
+            ui.add_space(8.0);
+            let mut run = false;
+            ui.horizontal(|ui| {
+                let resp = ui.add(egui::TextEdit::singleline(&mut self.console_input).desired_width(700.0).hint_text("getinfo"));
+                if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) { run = true; }
+                if ui.button("Run").clicked() { run = true; }
+            });
+            if run {
+                let line = self.console_input.trim().to_string();
+                if !line.is_empty() {
+                    let (method, params) = if let Some(i) = line.find(' ') {
+                        (&line[..i], line[i+1..].trim().to_string())
+                    } else {
+                        (line.as_str(), "[]".to_string())
+                    };
+                    let out = if let Ok(port) = self.rpc_port.trim().parse::<u16>() {
+                        match rpc_console(self.rpc_host.trim(), port, self.rpc_user.trim(), &self.rpc_pass, method.trim(), &params) {
+                            Ok(v) => v,
+                            Err(e) => format!("Error: {}", e),
+                        }
+                    } else { "Invalid RPC port".to_string() };
+                    self.console_output = format!("> {}\n{}\n\n{}", line, out, self.console_output);
+                    self.console_input.clear();
+                }
+            }
+            ui.add_space(8.0);
+            egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
+                ui.add(egui::TextEdit::multiline(&mut self.console_output).font(egui::TextStyle::Monospace).desired_width(f32::INFINITY).desired_rows(18));
+            });
+        });
     }
 
     fn settings(&mut self, ui: &mut egui::Ui) {
         ui.heading(egui::RichText::new("Settings").size(28.0).strong());
         ui.label(egui::RichText::new("Wallet and chain details").color(MUTED));
         ui.add_space(16.0);
-        card(ui, "Node wallet (wallet.dat)", |ui| {
-            ui.label(egui::RichText::new("The Rust GUI uses the C++ node wallet via RPC.").color(MUTED).small());
-            kv(ui, "RPC", &format!("{}:{}", self.rpc_host, self.rpc_port));
-            if ui.button("Refresh wallet info").clicked() {
-                if let Ok(port) = self.rpc_port.trim().parse::<u16>() {
-                    match get_wallet_info(self.rpc_host.trim(), port, self.rpc_user.trim(), &self.rpc_pass) {
-                        Ok(v) => {
-                            let bal = v.get("balance").and_then(|x| x.as_f64()).unwrap_or(0.0);
-                            let unlocked = !v.get("locked").and_then(|x| x.as_bool()).unwrap_or(false);
-                            let encrypted = v.get("encrypted").and_then(|x| x.as_bool()).unwrap_or(false);
-                            self.import_status = format!("balance={:.8} encrypted={} unlocked={}", bal, encrypted, unlocked);
-                        }
-                        Err(e) => { self.import_status = format!("Error: {}", e); }
-                    }
-                }
-            }
-        });
-
         card(ui, "Import private key into node wallet.dat", |ui| {
             ui.label(egui::RichText::new("Imports via RPC (importprivkey). Key is sent to local node RPC only.").color(MUTED).small());
-            ui.horizontal(|ui| { ui.label("Label"); ui.add(egui::TextEdit::singleline(&mut self.import_label).desired_width(180.0)); });
-            ui.horizontal(|ui| { ui.label("Key"); ui.add(egui::TextEdit::singleline(&mut self.import_key).password(true).desired_width(420.0)); });
+            ui.horizontal(|ui| { ui.label("Label (optional)"); ui.add(egui::TextEdit::singleline(&mut self.import_label).desired_width(180.0)); });
+            ui.horizontal(|ui| { ui.label("Private key"); ui.add(egui::TextEdit::singleline(&mut self.import_key).password(true).desired_width(420.0)); });
             if ui.button("Import to node wallet").clicked() {
                 let label = if self.import_label.trim().is_empty() { "imported".to_string() } else { self.import_label.trim().to_string() };
                 if let Ok(port) = self.rpc_port.trim().parse::<u16>() {
@@ -645,6 +764,80 @@ fn hex_encode(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+fn fmt_unify(v: f64) -> String {
+    if v == 0.0 { return "0.00".to_string(); }
+    let s = format!("{:.2}", v);
+    // add thousands separators
+    let parts: Vec<&str> = s.split('.').collect();
+    let int_part = parts[0];
+    let dec = parts.get(1).copied().unwrap_or("00");
+    let neg = int_part.starts_with('-');
+    let digits: String = int_part.chars().filter(|c| c.is_ascii_digit()).collect();
+    let mut out = String::new();
+    for (i, c) in digits.chars().rev().enumerate() {
+        if i > 0 && i % 3 == 0 { out.push(','); }
+        out.push(c);
+    }
+    let out: String = out.chars().rev().collect();
+    if neg { format!("-{}.{}", out, dec) } else { format!("{}.{}", out, dec) }
+}
+
+fn fmt_time(ts: i64) -> String {
+    // simple UTC-ish formatting without extra deps
+    if ts <= 0 { return String::new(); }
+    let secs = ts as u64;
+    let days = secs / 86400;
+    let time_of_day = secs % 86400;
+    let hour = time_of_day / 3600;
+    let min = (time_of_day % 3600) / 60;
+    // days since epoch to Y-M-D (civil)
+    let z = days as i64 + 719468;
+    let era = if z >= 0 { z } else { z - 146096 } / 146097;
+    let doe = (z - era * 146097) as u64;
+    let yoe = (doe - doe/1460 + doe/36524 - doe/146096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365*yoe + yoe/4 - yoe/100);
+    let mp = (5*doy + 2)/153;
+    let d = doy - (153*mp + 2)/5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = y + if m <= 2 { 1 } else { 0 };
+    format!("{:04}-{:02}-{:02} {:02}:{:02}", year, m, d, hour, min)
+}
+
+fn amount_row(ui: &mut egui::Ui, label: &str, value: &str, value_color: egui::Color32) {
+    ui.horizontal(|ui| {
+        ui.label(egui::RichText::new(label).color(MUTED));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.label(egui::RichText::new(value).color(value_color).strong());
+        });
+    });
+}
+
+fn address_book_path() -> std::path::PathBuf {
+    let mut p = unify_rust_testing::wallet::default_wallet_path();
+    p.set_file_name("addressbook.json");
+    p
+}
+
+fn load_address_book() -> Vec<(String, String)> {
+    let p = address_book_path();
+    if let Ok(s) = std::fs::read_to_string(&p) {
+        if let Ok(v) = serde_json::from_str::<Vec<serde_json::Value>>(&s) {
+            return v.iter().filter_map(|e| {
+                Some((e.get("label")?.as_str()?.to_string(), e.get("address")?.as_str()?.to_string()))
+            }).collect();
+        }
+    }
+    Vec::new()
+}
+
+fn save_address_book(book: &[(String, String)]) {
+    let p = address_book_path();
+    if let Some(parent) = p.parent() { let _ = std::fs::create_dir_all(parent); }
+    let v: Vec<serde_json::Value> = book.iter().map(|(l,a)| serde_json::json!({"label":l,"address":a})).collect();
+    let _ = std::fs::write(p, serde_json::to_string_pretty(&v).unwrap_or_else(|_| "[]".into()));
+}
+
 impl eframe::App for UnifyGui {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         // pull latest status from background poller
@@ -656,6 +849,47 @@ impl eframe::App for UnifyGui {
             self.sync_rpc_config();
             self.refresh_requested.store(true, Ordering::SeqCst);
             self.last_refresh = std::time::Instant::now();
+        }
+        // pull txs loaded in background
+        if let Ok(txs) = self.shared_txs.lock() {
+            if !txs.is_empty() { self.txs = txs.clone(); }
+        }
+        if let Ok(addrs) = self.shared_receive.lock() {
+            if !addrs.is_empty() { self.receive_addresses = addrs.clone(); }
+        }
+        // auto-refresh transactions periodically when connected
+        if self.node_status.ok && !self.tx_loading.load(Ordering::SeqCst) && self.last_tx_refresh.elapsed() > std::time::Duration::from_secs(15) {
+            self.last_tx_refresh = std::time::Instant::now();
+            self.tx_loading.store(true, Ordering::SeqCst);
+            let host = self.rpc_host.clone();
+            let port = self.rpc_port.trim().parse::<u16>().unwrap_or(28455);
+            let user = self.rpc_user.clone();
+            let pass = self.rpc_pass.clone();
+            let shared_txs = Arc::clone(&self.shared_txs);
+            let tx_loading = Arc::clone(&self.tx_loading);
+            std::thread::spawn(move || {
+                if let Ok(txs) = fetch_transactions(&host, port, &user, &pass, 20) {
+                    if let Ok(mut s) = shared_txs.lock() { *s = txs; }
+                }
+                tx_loading.store(false, Ordering::SeqCst);
+            });
+        }
+        // auto-load receive addresses once
+        if self.node_status.ok && !self.receive_loaded && !self.receive_loading.load(Ordering::SeqCst) {
+            self.receive_loaded = true;
+            self.receive_loading.store(true, Ordering::SeqCst);
+            let host = self.rpc_host.clone();
+            let port = self.rpc_port.trim().parse::<u16>().unwrap_or(28455);
+            let user = self.rpc_user.clone();
+            let pass = self.rpc_pass.clone();
+            let shared_receive = Arc::clone(&self.shared_receive);
+            let receive_loading = Arc::clone(&self.receive_loading);
+            std::thread::spawn(move || {
+                if let Ok(addrs) = list_receive_addresses(&host, port, &user, &pass) {
+                    if let Ok(mut s) = shared_receive.lock() { *s = addrs; }
+                }
+                receive_loading.store(false, Ordering::SeqCst);
+            });
         }
         ctx.request_repaint_after(std::time::Duration::from_secs(2));
 
@@ -700,6 +934,7 @@ impl eframe::App for UnifyGui {
                     (Tab::Receive, "Receive"),
                     (Tab::Transactions, "Transactions"),
                     (Tab::Network, "Network"),
+                    (Tab::Console, "Console"),
                     (Tab::Settings, "Settings"),
                 ];
                 for (tab, label) in tabs {
@@ -713,7 +948,7 @@ impl eframe::App for UnifyGui {
                 ui.separator();
                 ui.add_space(8.0);
                 ui.label(egui::RichText::new("UNIFY new-genesis").color(MUTED).small());
-                ui.label(egui::RichText::new("C++ node + Rust GUI").color(MUTED).small());
+                ui.label(egui::RichText::new("PoS chain • reset5").color(MUTED).small());
             });
 
         egui::CentralPanel::default().show(ctx, |ui| {
@@ -725,6 +960,7 @@ impl eframe::App for UnifyGui {
                     Tab::Receive => self.receive(ui),
                     Tab::Transactions => self.transactions_page(ui),
                     Tab::Network => self.network(ui),
+                    Tab::Console => self.console_page(ui),
                     Tab::Settings => self.settings(ui),
                 }
             });
@@ -740,11 +976,11 @@ fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1100.0, 720.0])
-            .with_title("Unify — Rust Testing Port"),
+            .with_title("Unify Wallet"),
         ..Default::default()
     };
     eframe::run_native(
-        "Unify Rust Testing Port",
+        "Unify Wallet",
         options,
         Box::new(move |cc| {
             cc.egui_ctx.set_visuals(visuals.clone());

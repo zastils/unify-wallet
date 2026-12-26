@@ -131,13 +131,35 @@ pub fn get_staking_info(host: &str, port: u16, user: &str, pass: &str) -> Result
     rpc_call(host, port, user, pass, "getstakinginfo")
 }
 
-pub fn list_receive_addresses(host: &str, port: u16, user: &str, pass: &str) -> Result<Vec<String>, String> {
-    let body = r#"{"jsonrpc":"1.0","id":"gui","method":"getaddressesbyaccount","params":[""]}"#;
+pub fn list_receive_addresses(host: &str, port: u16, user: &str, pass: &str) -> Result<Vec<(String, String)>, String> {
+    // returns (label, address)
+    let body = r#"{"jsonrpc":"1.0","id":"gui","method":"listreceivedbyaddress","params":[0,true]}"#;
     let resp = http_post_jsonrpc(host, port, user, pass, body)?;
     let v: serde_json::Value = serde_json::from_str(resp.trim()).map_err(|e| format!("{}: {}", e, resp.chars().take(120).collect::<String>()))?;
     if let Some(err) = v.get("error") { if !err.is_null() { return Err(err.to_string()); } }
     let arr = v.get("result").and_then(|r| r.as_array()).cloned().unwrap_or_default();
-    Ok(arr.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
+    let mut out = Vec::new();
+    for it in arr {
+        let addr = it.get("address").and_then(|x| x.as_str()).unwrap_or("").to_string();
+        let label = it.get("account").and_then(|x| x.as_str()).unwrap_or("").to_string();
+        if !addr.is_empty() { out.push((label, addr)); }
+    }
+    // also include addresses with no received history
+    let body2 = r#"{"jsonrpc":"1.0","id":"gui","method":"getaddressesbyaccount","params":[""]}"#;
+    if let Ok(resp2) = http_post_jsonrpc(host, port, user, pass, body2) {
+        if let Ok(v2) = serde_json::from_str::<serde_json::Value>(resp2.trim()) {
+            if let Some(arr2) = v2.get("result").and_then(|r| r.as_array()) {
+                for x in arr2 {
+                    if let Some(a) = x.as_str() {
+                        if !out.iter().any(|(_,ea)| ea == a) {
+                            out.push((String::new(), a.to_string()));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Ok(out)
 }
 
 pub fn import_privkey(host: &str, port: u16, user: &str, pass: &str, key: &str, label: &str, rescan: bool) -> Result<String, String> {
@@ -183,4 +205,12 @@ pub fn backup_wallet(host: &str, port: u16, user: &str, pass: &str, destination:
         }
     }
     Ok("Wallet backup created".to_string())
+}
+
+pub fn rpc_console(host: &str, port: u16, user: &str, pass: &str, method: &str, params_json: &str) -> Result<String, String> {
+    let params = if params_json.trim().is_empty() { "[]".to_string() } else { params_json.trim().to_string() };
+    let body = format!("{{\"jsonrpc\":\"1.0\",\"id\":\"gui\",\"method\":\"{}\",\"params\":{}}}", method.replace('"',""), params);
+    let resp = http_post_jsonrpc(host, port, user, pass, &body)?;
+    let v: serde_json::Value = serde_json::from_str(resp.trim()).map_err(|e| format!("{}: {}", e, resp.chars().take(300).collect::<String>()))?;
+    Ok(serde_json::to_string_pretty(&v).unwrap_or(resp))
 }

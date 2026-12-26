@@ -272,8 +272,8 @@ class CBitcoinAddress : public CBase58Data
 public:
     enum
     {
-        PUBKEY_ADDRESS = 68, // Unify addresses start with U
-        SCRIPT_ADDRESS = 5,
+        PUBKEY_ADDRESS = 70, // UNIFY V2/reset5 (matches unirust/rust)
+        SCRIPT_ADDRESS = 12,
         PUBKEY_ADDRESS_TEST = 111,
         SCRIPT_ADDRESS_TEST = 196,
     };

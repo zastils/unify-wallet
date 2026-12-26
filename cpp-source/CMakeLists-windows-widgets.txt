@@ -1,0 +1,137 @@
+cmake_minimum_required(VERSION 3.16)
+project(unify-qt-widgets CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTOUIC OFF)
+set(CMAKE_AUTORCC ON)
+
+set(QT_WIN /opt/qt-win/6.7.3/mingw_64)
+set(DEPS /opt/deps-win)
+list(APPEND CMAKE_PREFIX_PATH ${QT_WIN})
+list(APPEND CMAKE_FIND_ROOT_PATH ${QT_WIN} ${DEPS})
+
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network)
+
+set(BOOST_ROOT ${DEPS})
+set(BOOST_INCLUDEDIR ${DEPS}/include)
+set(BOOST_LIBRARYDIR ${DEPS}/lib64)
+set(Boost_NO_SYSTEM_PATHS ON)
+# boost_system may be header-only
+find_package(Boost COMPONENTS filesystem thread program_options chrono)
+
+set(BDB_INCLUDE_DIR ${DEPS}/include)
+set(BDB_LIBRARY ${DEPS}/lib64/libdb_cxx-5.3.a)
+set(OPENSSL_INCLUDE_DIR ${DEPS}/include)
+set(OPENSSL_SSL_LIBRARY ${DEPS}/lib64/libssl.a)
+set(OPENSSL_CRYPTO_LIBRARY ${DEPS}/lib64/libcrypto.a)
+
+file(GLOB UI_FORMS ${CMAKE_CURRENT_SOURCE_DIR}/src/qt/forms/*.ui)
+qt6_wrap_ui(UI_HEADERS ${UI_FORMS})
+
+add_executable(unify-qt
+    ${UI_HEADERS}
+    src/qt/bitcoin.cpp
+    src/qt/bitcoingui.cpp
+    src/qt/transactiontablemodel.cpp
+    src/qt/addresstablemodel.cpp
+    src/qt/optionsdialog.cpp
+    src/qt/sendcoinsdialog.cpp
+    src/qt/coincontroldialog.cpp
+    src/qt/coincontroltreewidget.cpp
+    src/qt/addressbookpage.cpp
+    src/qt/signverifymessagedialog.cpp
+    src/qt/aboutdialog.cpp
+    src/qt/editaddressdialog.cpp
+    src/qt/bitcoinaddressvalidator.cpp
+    src/alert.cpp
+    src/version.cpp
+    src/sync.cpp
+    src/util.cpp
+    src/hash.cpp
+    src/netbase.cpp
+    src/key.cpp
+    src/script.cpp
+    src/main.cpp
+    src/miner.cpp
+    src/init.cpp
+    src/net.cpp
+    src/bloom.cpp
+    src/checkpoints.cpp
+    src/addrman.cpp
+    src/db.cpp
+    src/walletdb.cpp
+    src/qt/clientmodel.cpp
+    src/qt/guiutil.cpp
+    src/qt/transactionrecord.cpp
+    src/qt/optionsmodel.cpp
+    src/qt/monitoreddatamapper.cpp
+    src/qt/transactiondesc.cpp
+    src/qt/transactiondescdialog.cpp
+    src/qt/bitcoinstrings.cpp
+    src/qt/bitcoinamountfield.cpp
+    src/wallet.cpp
+    src/keystore.cpp
+    src/qt/transactionfilterproxy.cpp
+    src/qt/transactionview.cpp
+    src/qt/walletmodel.cpp
+    src/qt/walletview.cpp
+    src/qt/walletstack.cpp
+    src/qt/walletframe.cpp
+    src/bitcoinrpc.cpp
+    src/rpcdump.cpp
+    src/rpcnet.cpp
+    src/rpcmining.cpp
+    src/rpcwallet.cpp
+    src/rpcblockchain.cpp
+    src/rpcrawtransaction.cpp
+    src/qt/overviewpage.cpp
+    src/qt/csvmodelwriter.cpp
+    src/crypter.cpp
+    src/qt/sendcoinsentry.cpp
+    src/qt/qvalidatedlineedit.cpp
+    src/qt/bitcoinunits.cpp
+    src/qt/qvaluecombobox.cpp
+    src/qt/askpassphrasedialog.cpp
+    src/protocol.cpp
+    src/qt/notificator.cpp
+    src/qt/paymentserver.cpp
+    src/qt/rpcconsole.cpp
+    src/scrypt.cpp
+    src/noui.cpp
+    src/kernel.cpp
+    src/leveldb.cpp
+    src/txdb.cpp
+    src/qt/splashscreen.cpp
+    src/txdb-leveldb.cpp
+    src/qt/bitcoin.qrc
+)
+
+target_include_directories(unify-qt PRIVATE
+    src src/qt src/json src/leveldb/include src/leveldb/helpers
+    ${BDB_INCLUDE_DIR}
+    ${OPENSSL_INCLUDE_DIR}
+    ${DEPS}/include
+    ${CMAKE_CURRENT_BINARY_DIR}
+    ${CMAKE_CURRENT_BINARY_DIR}/unify-qt_autogen/include
+)
+
+target_compile_definitions(unify-qt PRIVATE
+    QT_GUI BOOST_THREAD_USE_LIB BOOST_SPIRIT_THREADSAFE
+    WIN32 _WIN32_WINNT=0x0601
+)
+
+target_link_libraries(unify-qt PRIVATE
+    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network
+    ${BDB_LIBRARY}
+    ${OPENSSL_SSL_LIBRARY} ${OPENSSL_CRYPTO_LIBRARY}
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/leveldb/libleveldb.a
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/leveldb/libmemenv.a
+    ${DEPS}/lib64/libboost_filesystem.a
+    ${DEPS}/lib64/libboost_thread.a
+    ${DEPS}/lib64/libboost_program_options.a
+    ${DEPS}/lib64/libboost_chrono.a
+    ws2_32 mswsock shlwapi iphlpapi crypt32 gdi32 user32 shell32 advapi32 comdlg32 ole32 oleaut32 uuid winmm imm32
+    -static-libgcc -static-libstdc++
+)
