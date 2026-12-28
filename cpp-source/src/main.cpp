@@ -819,7 +819,7 @@ set<pair<COutPoint, unsigned int> > setStakeSeenOrphan;
 static CBigNum bnProofOfStakeLimit(~uint256(0) >> 20);
 int64 nReserveBalance = 0;
 
-unsigned int nStakeMinAge = 4 * 60 * 60; // 4 hours
+unsigned int nStakeMinAge = 60; // reset5: 60s for fast bootstrap/testing
 unsigned int nStakeMaxAge = 30 * 24 *  60 * 60; // 30 days
 extern enum Checkpoints::CPMode CheckpointsMode;
 
