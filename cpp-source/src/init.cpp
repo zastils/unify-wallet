@@ -981,15 +981,9 @@ bool AppInit2(boost::thread_group& threadGroup)
         if (!fLoaded) {
             // first suggest a reindex
             if (!fReset) {
-                bool fRet = uiInterface.ThreadSafeMessageBox(
-                    strLoadError + ".\n\n" + _("Do you want to rebuild the block database now?"),
-                    "", CClientUIInterface::MSG_ERROR | CClientUIInterface::BTN_ABORT);
-                if (fRet) {
-                    fReindex = true;
-                    fRequestShutdown = false;
-                } else {
-                    return false;
-                }
+                printf("Rebuilding block database (%s)...\n", strLoadError.c_str());
+                fReindex = true;
+                fRequestShutdown = false;
             } else {
                 return InitError(strLoadError);
             }
@@ -1193,7 +1187,9 @@ bool AppInit2(boost::thread_group& threadGroup)
 
     if (pwalletMain) {
         // Add wallet transactions that aren't already in a block to mapTransactions
-        pwalletMain->ReacceptWalletTransactions();
+        // Skip during reindex/import: ThreadImport may still be rebuilding chain state.
+        if (!fImporting && !fReindex)
+            pwalletMain->ReacceptWalletTransactions();
 
         // Run a thread to flush wallet periodically
         threadGroup.create_thread(boost::bind(&ThreadFlushWalletDB, boost::ref(pwalletMain->strWalletFile)));

@@ -1417,7 +1417,12 @@ bool CTxMemPool::accept(CValidationState &state, CTransaction &tx, bool fCheckIn
         return state.DoS(100, error("CTxMemPool::accept() : coinstake as individual tx"));
 
     // PoS: refuse transactions with old versions
-    if(pindexBest->nHeight >= LAST_POW_BLOCK && tx.nVersion <= POW_TX_VERSION)
+    int nBestHeight = 0;
+    {
+        LOCK(cs_main);
+        nBestHeight = pindexBest ? pindexBest->nHeight : 0;
+    }
+    if(nBestHeight >= LAST_POW_BLOCK && tx.nVersion <= POW_TX_VERSION)
         return state.DoS(100, error("CTxMemPool::accept() : tx with old pre-PoS version"));
 
     // To help v0.1.5 clients who would see it as a negative number
